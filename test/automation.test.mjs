@@ -78,6 +78,34 @@ test('npm manifest is public, testable, and publishes under the expected package
   assert.match(packageJson.scripts.test, /test\/automation\.test\.mjs/)
 })
 
+test('plugin overview and localized descriptions stay focused on plugin functionality', () => {
+  const readme = readFileSync(path.join(repoRoot, 'README.md'), 'utf8')
+  const descriptions = ['zh.json', 'en.json'].map((file) => JSON.parse(
+    readFileSync(path.join(repoRoot, 'locale', file), 'utf8'),
+  ).meta.description)
+  const overview = [readme, ...descriptions].join('\n')
+  for (const forbidden of [
+    'GitHub Actions',
+    'NPM_TOKEN',
+    'Trusted Publisher',
+    'npm publish',
+    'pnpm run release',
+    'npm test',
+    'DISTRIBUTION.md',
+    'ACCEPTANCE.md',
+    'UPGRADE-0.4.md',
+    'link:E:/Work',
+    '开发与测试',
+    '推送',
+    '发布',
+  ]) {
+    assert.ok(!overview.includes(forbidden), `插件概述不应包含维护或发布信息：${forbidden}`)
+  }
+  for (const heading of ['## 安装与打开', '## 面板行为', '## 权限、隐私与范围']) {
+    assert.ok(readme.includes(heading), `README 缺少功能章节：${heading}`)
+  }
+})
+
 test('release tag must be the v-prefixed package version', () => {
   assert.doesNotThrow(() => validateReleaseTag('0.2.0', 'v0.2.0'))
   assert.throws(() => validateReleaseTag('0.2.0', '0.2.0'), /完全对应/)
