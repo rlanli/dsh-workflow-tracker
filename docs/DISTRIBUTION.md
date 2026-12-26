@@ -75,7 +75,7 @@ Get-Content .\dsh-workflow-tracker-0.2.0.tgz.sha256
 
    已有 `origin` 时用 `git remote set-url origin ...`。这份交付中的本地 `v0.2.0` 标签已指向包含工作流的最终提交；若你重建了提交或标签，请重新核对。
 
-   **仓库元数据由工作流自动补齐。** npm OIDC 要求 `repository.url` 与 GitHub 仓库精确匹配。交付时没有你的 GitHub 账号信息，所以源码清单里没有写死 `repository`；Release 工作流会在 runner 中按 `GITHUB_REPOSITORY` 写入 `repository.url = https://github.com/<OWNER>/<REPO>`（无 `git+` 前缀、无 `.git` 后缀），并补上 `homepage`/`bugs`，然后才构建并发布。这不会提交回你的仓库，包页面仍会显示正确的仓库链接。若你以后自行写入这些字段，请保持同样的 URL 格式。由于 CI 会多出这几项元数据，CI 构建的 tgz 哈希可能与本地 `dist` 不同，以 GitHub Release 附件中的 `.sha256` 和 `latest.json` 为准。
+   **仓库元数据与 OIDC 匹配。** npm OIDC 要求 `repository.url` 与 GitHub 仓库精确匹配。本仓库清单已将 `repository.url`、`homepage`、`bugs` 指向 `https://github.com/rlanli/dsh-workflow-tracker`，格式不带 `git+` 前缀或 `.git` 后缀。Release 工作流仍会在 runner 中按 `GITHUB_REPOSITORY` 校验并规范化为当前仓库；这样即使项目被 fork 或改名，发布到相应仓库时也能匹配。若你更改了仓库归属，请同步这些字段并重新运行 `pnpm run release`。
 
 3. **准备首次 npm 发布凭证。** npm 的 Trusted Publisher 只能绑定一个已经存在的包，而 `dsh-workflow-tracker` 尚未发布，因此第一次需要 Token：
 
@@ -171,8 +171,8 @@ npm publish --access public
 - 安装脚本找不到 DSH 时用 `-DshCommand` 指定；安装失败先看 `dsh --version` 与输出。脚本和 tgz 必须放在同一目录，或传 `-PackagePath`。
 - 其它电脑安装后项目内容仍需由自身 `WORKFLOW.md` 提供；面板显示未找到文件时，检查当前 DSH 会话的 cwd 是否为目标项目根目录。
 
-## 6. 本次验证范围
+## 6. 验证范围
 
 - 自动化测试共 **38 项全部通过**，包括对工作流触发/权限、标签与版本一致性、仓库元数据规范化、OIDC 发布步骤、npm 版本完整性检查及产物校验的测试；`scripts/release.mjs` 也使用同一测试入口。
-- 本地已按 `v0.2.0` 完成发布前检查和归档构建；`dist/latest.json` 的 SHA-256 与对应 `.tgz` 一致，便携 zip 校验和存在。npm 版本查询在本次交付时仍返回 404（包尚未发布）。
-- 本环境没有 GitHub 远端、`gh` 登录或 npm 登录，因此 **没有实际执行 `git push`、GitHub Actions 运行、`npm publish` 或 Trusted Publisher 绑定**。这些在线步骤按第 3 节在你有账号的维护机上完成一次即可；之后每次发版只需递增版本并推送标签。
+- 运行 `node scripts/check-release.mjs --tag v0.2.0 --artifacts` 可核对当前 `dist/latest.json`、对应 `.tgz` 和便携 zip 的校验值。在首次发布之前，对 npm 的版本查询返回 404 属正常；发布后应返回该版本，且 `dist.integrity` 应与 `dist/dsh-workflow-tracker-0.2.0.tgz` 的 SHA-512 完整性值一致。
+- GitHub Actions 的实际运行、npm 首次发布、provenance 生成以及 Trusted Publisher 绑定都必须在线完成，本地测试不能替代。首次发布按第 3.1 节准备凭证；发布成功后按第 3.1 节切换 OIDC，再用下一个补丁版本验证。

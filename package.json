@@ -57,5 +57,13 @@
     "workflow",
     "workflow-tracker"
   ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rlanli/dsh-workflow-tracker"
+  },
+  "homepage": "https://github.com/rlanli/dsh-workflow-tracker#readme",
+  "bugs": {
+    "url": "https://github.com/rlanli/dsh-workflow-tracker/issues"
+  },
   "license": "MIT"
 }

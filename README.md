@@ -32,7 +32,7 @@ dsh plugin --profile web add "file:E:/path/to/dsh-workflow-tracker-0.2.0.tgz"
 
 仓库已包含 GitHub Actions 流水线：推送到 `main` 或提交 PR 时自动测试；推送 `v*` 版本标签时自动校验标签与包版本、测试、打包、发布 npm，并创建附带 `.tgz`、便携 zip 和校验值的 GitHub Release。工作流位于 `.github/workflows/ci.yml` 与 `.github/workflows/release.yml`。
 
-**本次交付尚未推送到 GitHub，也未以你的身份发布 npm。** 首次启用需要创建 GitHub 仓库、配置一次性 npm Token，随后切换到 npm Trusted Publishing（OIDC）；完整步骤见 [分发与维护的自动发布章节](docs/DISTRIBUTION.md)。
+首次启用时，需要先有 GitHub 仓库和一次性的 npm Token（用于在 npm 创建这个新包），随后在 npm 配置 Trusted Publisher 并删除 Token。完整步骤见 [分发与维护的自动发布章节](docs/DISTRIBUTION.md)。
 
 首次发布成功后，任意安装只需：
 
