@@ -96,6 +96,8 @@ Get-Content .\dsh-workflow-tracker-0.2.0.tgz.sha256
    - 校验 npm 上版本的 `dist.integrity` 与本地产物一致；
    - 创建 `v0.2.0` GitHub Release，并附上顶层 `.tgz`、`.tgz.sha256`、便携 zip、zip 的 `.sha256` 和 `latest.json`。
 
+   新包第一次发布时，npm 可能先显示 `0.0.0-stage` 处理占位，目标版本要过几分钟才可查询（npm 会提示 “Your package is being processed”）。工作流的 `Verify npm publication` 步骤现在会等待最长约 8 分钟，并以目标版本实际出现且 `dist.integrity` 一致为准。不要把占位版本当成正式发行版。
+
 5. **切换到无长期 Token 的 OIDC。** 首次发布成功后，在 npm 的 `dsh-workflow-tracker` 包页面打开 **Settings → Trusted publishing → GitHub Actions**，填写：
 
    - Organization or user：`<OWNER>`；

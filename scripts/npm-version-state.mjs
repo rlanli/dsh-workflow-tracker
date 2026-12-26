@@ -116,8 +116,13 @@ async function main() {
   if (!existsSync(tarball)) throw new Error(`缺少 ${path.relative(root, tarball)}；请先运行 npm run release。`)
 
   const integrity = integrityForFile(tarball)
-  const retryDelays = expectExists ? [2000, 5000, 8000, 10000, 15000] : [2000, 5000]
+  // npm can return "package is being processed" for several minutes, especially
+  // for a brand-new package. Keep polling long enough for asynchronous publishes.
+  const retryDelays = expectExists
+    ? [2000, 5000, 10000, 15000, 20000, ...Array(15).fill(30000)]
+    : [2000, 5000]
   console.error(`[npm-check] ${packageJson.name}@${packageJson.version} -> ${buildVersionUrl(packageJson.name, packageJson.version)}`)
+  if (expectExists) console.error('[npm-check] waiting up to about 8 minutes for npm processing and registry propagation.')
   const result = await checkPublishedVersion({
     name: packageJson.name,
     version: packageJson.version,
