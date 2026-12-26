@@ -12,7 +12,7 @@
 
 ### 方式一：便携包离线迁移（另一台电脑立即可用）
 
-把发行目录中的 `dist/dsh-workflow-tracker-0.2.0-portable.zip` 复制到目标电脑并解压，在解压目录打开 PowerShell：
+把发行目录中的 `dist/dsh-workflow-tracker-0.2.1-portable.zip` 复制到目标电脑并解压，在解压目录打开 PowerShell：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\install-workflow.ps1 -Profile desktop
@@ -23,7 +23,7 @@ powershell -ExecutionPolicy Bypass -File .\install-workflow.ps1 -Profile desktop
 不使用脚本也可以直接安装（各平台通用）：
 
 ```powershell
-dsh plugin --profile web add "file:E:/path/to/dsh-workflow-tracker-0.2.0.tgz"
+dsh plugin --profile web add "file:E:/path/to/dsh-workflow-tracker-0.2.1.tgz"
 ```
 
 `.tgz` 旁边有 `.sha256`，`portable.zip` 内含安装脚本、README、`latest.json`/`release.json`（版本、SHA-256、DSH 兼容范围）。安装包完全自包含，不依赖本机 `link:` 路径；各项目的 `WORKFLOW.md` 仍由项目自身保存。
@@ -56,7 +56,7 @@ Windows 便携脚本也可在线更新：`.\install-workflow.ps1 -Profile web -F
 dsh plugin --profile web add "link:E:/Work/ds_work/dsh-workflow-tracker"
 ```
 
-当前发行版本为 **0.2.0**（包名 `dsh-workflow-tracker`），`engines.dsh` 为 **`^0.4.0-alpha.2`**，已在 DSH `0.4.0-alpha.2` 中加载验证。DSH 升级适配见 [UPGRADE-0.4.md](docs/UPGRADE-0.4.md)，分发与更新流程见 [DISTRIBUTION.md](docs/DISTRIBUTION.md)。
+当前发行版本为 **0.2.1**（包名 `dsh-workflow-tracker`），`engines.dsh` 为 **`^0.4.0-alpha.2`**，已在 DSH `0.4.0-alpha.2` 中加载验证。DSH 升级适配见 [UPGRADE-0.4.md](docs/UPGRADE-0.4.md)，分发与更新流程见 [DISTRIBUTION.md](docs/DISTRIBUTION.md)。
 
 `dsh plugin` 会把参数转发给 pnpm；请确保 `pnpm` 在 `PATH` 中。DSH Desktop 自带 pnpm 但未默认加入 `PATH` 时，可先把其 `bin` 目录加入当前终端的 `PATH`，或直接使用已配置 pnpm 的终端。
 
