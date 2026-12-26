@@ -1,0 +1,219 @@
+import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { afterEach, test } from 'node:test'
+import { normalizeWorkflowFile, WorkflowTrackerService } from '../lib/service.js'
+import { revisionOf } from '../lib/workflow.js'
+
+const cleanup = []
+afterEach(async () => {
+  await Promise.all(cleanup.splice(0).map(dir => rm(dir, { recursive: true, force: true })))
+})
+
+const SOURCE = `---
+workflow: service-test
+version: 1
+project: 服务测试
+notes:
+  - 注意保留正文
+stages:
+  - id: one
+    title: 第一阶段
+    status: active
+  - id: two
+    title: 第二阶段
+    status: pending
+  - id: three
+    title: 第三阶段
+    status: pending
+---
+
+# 正文
+
+## one
+### 目标
+目标一
+### 边界
+边界一
+### 产出
+产出一
+### 验收标准
+验收一
+`
+
+async function fixture(source = SOURCE, file = 'WORKFLOW.md') {
+  const root = await mkdtemp(path.join(tmpdir(), 'dsh-workflow-test-'))
+  cleanup.push(root)
+  const target = path.join(root, ...file.split('/'))
+  await mkdir(path.dirname(target), { recursive: true })
+  if (source !== null) await writeFile(target, source, 'utf8')
+  const session = { id: 'session/test', header: { cwd: root } }
+  const ctx = {
+    sessions: { get: id => id === session.id ? session : undefined },
+    get: name => name === 'workingDirectory' ? { get: value => value === session ? root : undefined } : undefined,
+  }
+  return { root, target, session, ctx }
+}
+
+test('normalizeWorkflowFile accepts project-relative Markdown paths only', () => {
+  assert.equal(normalizeWorkflowFile(undefined), 'WORKFLOW.md')
+  assert.equal(normalizeWorkflowFile(' docs\\WORKFLOW.md '), 'docs/WORKFLOW.md')
+  assert.equal(normalizeWorkflowFile('./a/b.markdown'), 'a/b.markdown')
+  for (const bad of ['', '   ', null, 42, '/abs/WORKFLOW.md', 'C:\\x\\WORKFLOW.md', 'C:/x/WORKFLOW.md', '../WORKFLOW.md', 'docs/../../x.md', '.', 'WORKFLOW.txt']) {
+    assert.throws(() => normalizeWorkflowFile(bad), error => error.code === 'INVALID_CONFIG_PATH', `expected rejection for ${JSON.stringify(bad)}`)
+  }
+})
+
+test('getState reads the session cwd and reports missing file without throwing', async () => {
+  const { ctx, session, target } = await fixture(null)
+  const service = new WorkflowTrackerService(ctx, { workflowFile: 'WORKFLOW.md' })
+  const missing = await service.getState(session.id)
+  assert.equal(missing.status, 'missing')
+  assert.equal(missing.workflowFile, 'WORKFLOW.md')
+  assert.equal(missing.projectDirectoryName, path.basename(path.dirname(target)))
+  assert.equal(missing.state, null)
+  assert.equal((await service.getState('session/missing')).error.code, 'SESSION_NOT_FOUND')
+})
+
+test('configured nested Markdown path is read from the project root', async () => {
+  const { ctx, session, target } = await fixture(SOURCE, 'docs/WORKFLOW.md')
+  const service = new WorkflowTrackerService(ctx, { workflowFile: 'docs\\WORKFLOW.md' })
+  const snapshot = await service.getState(session.id)
+  assert.equal(snapshot.status, 'ready')
+  assert.equal(snapshot.workflowFile, 'docs/WORKFLOW.md')
+  assert.equal(snapshot.projectRoot, path.dirname(path.dirname(target)))
+  assert.equal(snapshot.state.activeStageId, 'one')
+  assert.match(snapshot.prompt, /工作流文件：docs\/WORKFLOW\.md/)
+})
+
+test('invalid config is reported as a snapshot error and never writes outside the project', async () => {
+  const { ctx, session, target } = await fixture()
+  for (const value of ['../escape.md', 'C:/absolute.md', 'foo.txt']) {
+    const service = new WorkflowTrackerService(ctx, { workflowFile: value })
+    const snapshot = await service.getState(session.id)
+    assert.equal(snapshot.status, 'error')
+    assert.equal(snapshot.error.code, 'INVALID_CONFIG_PATH')
+    assert.equal(await readFile(target, 'utf8'), SOURCE)
+  }
+})
+
+test('advanceStage persists exactly one transition and returns the new prompt', async () => {
+  const { ctx, session, target } = await fixture()
+  const service = new WorkflowTrackerService(ctx)
+  const before = await service.getState(session.id)
+  const result = await service.advanceStage(session.id, 'one', before.revision)
+  assert.equal(result.ok, true)
+  assert.equal(result.transition.completed.id, 'one')
+  assert.equal(result.transition.current.id, 'two')
+  assert.equal(result.snapshot.status, 'ready')
+  assert.equal(result.snapshot.revision, revisionOf(await readFile(target, 'utf8')))
+  assert.equal(result.snapshot.revision, revisionOf(SOURCE.replace('status: active', 'status: done').replace('title: 第二阶段\n    status: pending', 'title: 第二阶段\n    status: active')))
+  assert.match(result.snapshot.prompt, /当前阶段：第 2\/3 阶段，第二阶段（two）/)
+  assert.match(result.snapshot.prompt, /前置阶段「第一阶段」（one）已完成（status: done）。前置阶段已完成，可以开始本阶段。/)
+  const after = await readFile(target, 'utf8')
+  assert.equal(after, SOURCE.replace('status: active', 'status: done').replace('title: 第二阶段\n    status: pending', 'title: 第二阶段\n    status: active'))
+  assert.equal(after.slice(after.indexOf('---', 3)), SOURCE.slice(SOURCE.indexOf('---', 3)))
+})
+
+test('stale stage and stale revision are rejected without touching the file', async () => {
+  const { ctx, session, target } = await fixture()
+  const service = new WorkflowTrackerService(ctx)
+  const before = await service.getState(session.id)
+  const staleRevision = await service.advanceStage(session.id, 'one', 'not-the-revision')
+  assert.equal(staleRevision.ok, false)
+  assert.equal(staleRevision.code, 'STALE_REVISION')
+  assert.equal(staleRevision.snapshot.revision, before.revision)
+  assert.equal(await readFile(target, 'utf8'), SOURCE)
+  const staleStage = await service.advanceStage(session.id, 'two', before.revision)
+  assert.equal(staleStage.ok, false)
+  assert.equal(staleStage.code, 'STALE_STAGE')
+  assert.equal(staleStage.snapshot.state.activeStageId, 'one')
+  assert.equal(await readFile(target, 'utf8'), SOURCE)
+})
+
+test('concurrent advances serialize and a duplicate stale click cannot skip a stage', async () => {
+  const { ctx, session, target } = await fixture()
+  const service = new WorkflowTrackerService(ctx)
+  const before = await service.getState(session.id)
+  const [first, second, third] = await Promise.all([
+    service.advanceStage(session.id, 'one', before.revision),
+    service.advanceStage(session.id, 'one', before.revision),
+    service.advanceStage(session.id, 'one', before.revision),
+  ])
+  assert.deepEqual([first.ok, second.ok, third.ok].sort(), [false, false, true])
+  const rejected = [first, second, third].filter(result => !result.ok)
+  assert.ok(rejected.every(result => result.code === 'STALE_REVISION'))
+  const final = await service.getState(session.id)
+  assert.deepEqual(final.state.stages.map(stage => stage.status), ['done', 'active', 'pending'])
+  assert.equal(final.state.activeStageId, 'two')
+  assert.match(await readFile(target, 'utf8'), /status: active/)
+})
+
+test('last stage advances to all done and later advance reports NO_ACTIVE_STAGE', async () => {
+  const { ctx, session } = await fixture()
+  const service = new WorkflowTrackerService(ctx)
+  let snapshot = await service.getState(session.id)
+  for (const id of ['one', 'two', 'three']) {
+    const result = await service.advanceStage(session.id, id, snapshot.revision)
+    assert.equal(result.ok, true)
+    snapshot = result.snapshot
+  }
+  assert.equal(snapshot.state.counts.done, 3)
+  assert.equal(snapshot.prompt, null)
+  const again = await service.advanceStage(session.id, 'three', snapshot.revision)
+  assert.equal(again.ok, false)
+  assert.equal(again.code, 'NO_ACTIVE_STAGE')
+})
+
+test('invalid YAML falls back read-only and advance refuses while preserving the source', async () => {
+  const broken = `---
+workflow: broken
+version: [oops
+---
+
+<!-- workflow-stage {"id":"a","title":"恢复阶段","status":"active","project":"恢复项目","notes":["只读"]} -->
+<!-- workflow-stage {"id":"b","title":"下一阶段","status":"pending"} -->
+
+## a
+### 目标
+恢复目标
+### 边界
+恢复边界
+### 产出
+恢复产出
+### 验收标准
+恢复验收
+`
+  const { ctx, session, target } = await fixture(broken)
+  const service = new WorkflowTrackerService(ctx)
+  const snapshot = await service.getState(session.id)
+  assert.equal(snapshot.status, 'fallback')
+  assert.equal(snapshot.error.code, 'YAML_PARSE_ERROR')
+  assert.equal(snapshot.state.activeStageId, 'a')
+  assert.match(snapshot.prompt, /恢复目标/)
+  const result = await service.advanceStage(session.id, 'a', snapshot.revision)
+  assert.equal(result.ok, false)
+  assert.equal(result.code, 'YAML_PARSE_ERROR')
+  assert.equal(await readFile(target, 'utf8'), broken)
+})
+
+test('oversized and non-file workflows are rejected before read or write', async () => {
+  const huge = SOURCE + 'x'.repeat(1024 * 1024)
+  const { ctx, session, target } = await fixture(huge)
+  const service = new WorkflowTrackerService(ctx)
+  const snapshot = await service.getState(session.id)
+  assert.equal(snapshot.status, 'error')
+  assert.equal(snapshot.error.code, 'WORKFLOW_TOO_LARGE')
+  const result = await service.advanceStage(session.id, 'one', 'any')
+  assert.equal(result.ok, false)
+  assert.equal(result.code, 'WORKFLOW_TOO_LARGE')
+  assert.equal(await readFile(target, 'utf8'), huge)
+
+  const directoryFixture = await fixture(null, 'WORKFLOW.md')
+  await mkdir(directoryFixture.target)
+  const directoryService = new WorkflowTrackerService(directoryFixture.ctx)
+  const directorySnapshot = await directoryService.getState(directoryFixture.session.id)
+  assert.equal(directorySnapshot.status, 'error')
+  assert.equal(directorySnapshot.error.code, 'WORKFLOW_NOT_FILE')
+})

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Workflow tracker",
+    "description": "Track a project's WORKFLOW.md stages without leaving DSH. Open a session, expand the right sidebar, choose + and then Workflow. The tab highlights done, active and pending stages from YAML frontmatter, previews a self-contained Markdown prompt for the active stage, and copies it for another AI assistant. After that assistant finishes, click Mark done and continue to update only the status fields in WORKFLOW.md. It never calls an external AI or sends project data elsewhere. The file defaults to WORKFLOW.md in the session's project root; set workflowFile in this plugin's config to use another project-relative path. Malformed frontmatter falls back read-only to workflow-stage HTML markers in the Markdown body."
+  }
+}

@@ -1,0 +1,5 @@
+- insert:
+    - id: dsh-workflow-tracker
+      name: 'dsh-workflow-tracker'
+      config:
+        workflowFile: WORKFLOW.md

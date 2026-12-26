@@ -1,0 +1,58 @@
+{
+  "name": "dsh-workflow-tracker",
+  "version": "0.2.0",
+  "description": "Track a project's WORKFLOW.md stages in the DSH right sidebar and copy self-contained prompts for external AI assistants.",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "vendor",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "examples",
+    "scripts/install-workflow.ps1",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/workflow.test.mjs test/service.test.mjs test/client.test.mjs",
+    "release": "node scripts/release.mjs pack",
+    "release:patch": "node scripts/release.mjs patch",
+    "release:minor": "node scripts/release.mjs minor",
+    "release:major": "node scripts/release.mjs major"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-connection"
+      ]
+    }
+  },
+  "engines": {
+    "dsh": "^0.4.0-alpha.2"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "workflow",
+    "workflow-tracker"
+  ],
+  "license": "MIT"
+}
