@@ -55,7 +55,7 @@ function nextVersion(version, kind) {
   return `${major}.${minor}.${patch}`
 }
 
-run([process.execPath, '--test', 'test/workflow.test.mjs', 'test/service.test.mjs', 'test/client.test.mjs'])
+run([process.execPath, '--test', 'test/workflow.test.mjs', 'test/service.test.mjs', 'test/client.test.mjs', 'test/automation.test.mjs'])
 
 if (command !== 'pack') {
   const before = packageJson.version
@@ -66,7 +66,7 @@ if (command !== 'pack') {
 
 const dist = path.join(root, 'dist')
 const portable = path.join(dist, 'portable')
-const fileBase = `${packageJson.name}-${packageJson.version}`
+const fileBase = `${packageJson.name.replace(/^@/, '').replaceAll('/', '-')}-${packageJson.version}`
 const tarball = path.join(dist, `${fileBase}.tgz`)
 const checksum = `${tarball}.sha256`
 const zip = path.join(dist, `${fileBase}-portable.zip`)
@@ -123,17 +123,24 @@ const portableReadme = [
 writeFileSync(path.join(portable, 'README.txt'), portableReadme, 'utf8')
 
 let zipFile = null
+let zipTool = 'zip'
+let zipArgs = ['-q', '-r', zip, '.']
+let zipOptions = { cwd: portable, encoding: 'utf8' }
 if (process.platform === 'win32') {
-  const tarExe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe')
-  if (existsSync(tarExe)) {
-    const result = spawnSync(tarExe, ['-a', '-c', '-f', zip, '-C', portable, '.'], { encoding: 'utf8' })
-    if (result.status === 0 && existsSync(zip)) {
-      zipFile = zip
-      writeFileSync(`${zip}.sha256`, `${sha256(zip)}  ${path.basename(zip)}\n`, 'utf8')
-    } else {
-      console.warn(`[release] tar.exe 创建便携 zip 失败（退出码 ${result.status}）；tgz 与 portable 目录仍可用。`)
-    }
+  zipTool = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe')
+  zipArgs = ['-a', '-c', '-f', zip, '-C', portable, '.']
+  zipOptions = { encoding: 'utf8' }
+}
+if (existsSync(zipTool) || zipTool === 'zip') {
+  const result = spawnSync(zipTool, zipArgs, zipOptions)
+  if (!result.error && result.status === 0 && existsSync(zip)) {
+    zipFile = zip
+    writeFileSync(`${zip}.sha256`, `${sha256(zip)}  ${path.basename(zip)}\n`, 'utf8')
+  } else {
+    console.warn(`[release] ${path.basename(zipTool)} 创建便携 zip 失败（退出码 ${result.status}）；tgz 与 portable 目录仍可用。`)
   }
+} else {
+  console.warn(`[release] 未找到 ${zipTool}，未创建便携 zip；tgz 与 portable 目录仍可用。`)
 }
 
 console.log('')

@@ -1,0 +1,201 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { createServer } from 'node:http'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import YAML from '../vendor/yaml/dist/index.js'
+import {
+  applyGithubRepositoryMetadata,
+  artifactBase,
+  readPackageManifest,
+  validateManifest,
+  validateReleaseTag,
+  verifyArtifacts,
+} from '../scripts/check-release.mjs'
+import {
+  buildVersionUrl,
+  checkPublishedVersion,
+  encodePackageName,
+} from '../scripts/npm-version-state.mjs'
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const readWorkflow = (name) => YAML.parse(readFileSync(path.join(repoRoot, '.github', 'workflows', name), 'utf8'))
+const sha256 = (value) => createHash('sha256').update(value).digest('hex')
+
+test('CI runs tests on main pushes and pull requests with read-only permissions', () => {
+  const workflow = readWorkflow('ci.yml')
+  assert.deepEqual(workflow.on.push.branches, ['main'])
+  assert.ok(Object.hasOwn(workflow.on, 'pull_request'))
+  assert.equal(workflow.permissions.contents, 'read')
+  assert.ok(workflow.jobs.test.steps.some((step) => step.run === 'npm test'))
+})
+
+test('release workflow is tag-driven and has npm OIDC plus GitHub Release permissions', () => {
+  const workflow = readWorkflow('release.yml')
+  assert.deepEqual(workflow.on.push.tags, ['v*'])
+  assert.equal(Object.keys(workflow.on).join(','), 'push')
+  assert.equal(workflow.permissions.contents, 'read')
+  assert.equal(workflow.jobs.release.permissions.contents, 'write')
+  assert.equal(workflow.jobs.release.permissions['id-token'], 'write')
+  assert.equal(workflow.jobs.release['runs-on'], 'ubuntu-latest')
+})
+
+test('release workflow validates the tag, tests, publishes npm, verifies it, and creates a release', () => {
+  const workflow = readWorkflow('release.yml')
+  const steps = workflow.jobs.release.steps
+  const validate = steps.find((step) => step.id === 'release')
+  assert.match(validate.run, /check-release\.mjs --tag "\$GITHUB_REF_NAME" --prepare-github-repository/)
+  assert.ok(steps.some((step) => step.run === 'npm test'))
+  assert.ok(steps.some((step) => step.run === 'npm run release'))
+  assert.ok(steps.some((step) => step.run === 'node scripts/check-release.mjs --artifacts'))
+
+  const setupNode = steps.find((step) => step.uses?.startsWith('actions/setup-node@'))
+  assert.equal(setupNode.with['node-version'], '24')
+  assert.equal(setupNode.with['registry-url'], 'https://registry.npmjs.org')
+  assert.equal(setupNode.with['package-manager-cache'], false)
+  assert.ok(steps.some((step) => step.run?.includes('npm install --global npm@12.2.3')))
+
+  const npmState = steps.find((step) => step.id === 'npm_state')
+  assert.match(npmState.run, /scripts\/npm-version-state\.mjs$/)
+  const publish = steps.find((step) => step.run?.includes('npm publish'))
+  assert.equal(publish.env.NODE_AUTH_TOKEN, '${{ secrets.NPM_TOKEN }}')
+  assert.equal(publish.if, "${{ steps.npm_state.outputs.exists != 'true' }}")
+  assert.ok(!publish.run.includes('--provenance'), 'public-repository provenance must stay automatic for private-repository compatibility')
+  assert.ok(steps.some((step) => step.run?.includes('scripts/npm-version-state.mjs --expect-exists')))
+  assert.ok(steps.some((step) => step.run?.includes('gh release create')))
+  assert.ok(steps.some((step) => step.run?.includes('gh release upload')))
+})
+
+test('npm manifest is public, testable, and publishes under the expected package name', () => {
+  const packageJson = readPackageManifest(repoRoot)
+  validateManifest(packageJson)
+  assert.equal(packageJson.name, 'dsh-workflow-tracker')
+  assert.equal(packageJson.private, undefined)
+  assert.deepEqual(packageJson.publishConfig, { access: 'public' })
+  assert.match(packageJson.scripts.test, /test\/automation\.test\.mjs/)
+})
+
+test('release tag must be the v-prefixed package version', () => {
+  assert.doesNotThrow(() => validateReleaseTag('0.2.0', 'v0.2.0'))
+  assert.throws(() => validateReleaseTag('0.2.0', '0.2.0'), /完全对应/)
+  assert.throws(() => validateReleaseTag('0.2.0', 'v0.2.1'), /完全对应/)
+})
+
+test('GitHub repository metadata is canonical and idempotent', () => {
+  const packageJson = { name: 'demo-package', version: '1.2.3' }
+  const canonical = 'https://github.com/example/dsh-workflow-tracker'
+  const first = applyGithubRepositoryMetadata(packageJson, 'example/dsh-workflow-tracker')
+  assert.equal(first.changed, true)
+  assert.equal(first.canonical, canonical)
+  assert.deepEqual(first.packageJson.repository, { type: 'git', url: canonical })
+  assert.equal(first.packageJson.homepage, `${canonical}#readme`)
+  assert.deepEqual(first.packageJson.bugs, { url: `${canonical}/issues` })
+
+  const second = applyGithubRepositoryMetadata(first.packageJson, 'example/dsh-workflow-tracker')
+  assert.equal(second.changed, false)
+  assert.ok(!first.packageJson.repository.url.startsWith('git+'))
+  assert.throws(() => applyGithubRepositoryMetadata(packageJson, 'not-a-repository'), /owner\/repository/)
+})
+
+test('release artifact names support scoped and unscoped packages', () => {
+  assert.equal(artifactBase('dsh-workflow-tracker', '0.2.0'), 'dsh-workflow-tracker-0.2.0')
+  assert.equal(artifactBase('@example/dsh-workflow-tracker', '1.2.3'), 'example-dsh-workflow-tracker-1.2.3')
+})
+
+test('artifact verification checks versions, checksums, and the portable bundle', (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'workflow-release-check-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const packageJson = { name: 'demo-package', version: '1.2.3', engines: { dsh: '^0.4.0-alpha.2' } }
+  const dist = path.join(root, 'dist')
+  const portable = path.join(dist, 'portable')
+  mkdirSync(portable, { recursive: true })
+  const tarballName = 'demo-package-1.2.3.tgz'
+  const tarball = path.join(dist, tarballName)
+  const zip = path.join(dist, 'demo-package-1.2.3-portable.zip')
+  writeFileSync(tarball, 'tarball')
+  writeFileSync(zip, 'portable zip')
+  copyFileSync(tarball, path.join(portable, tarballName))
+  writeFileSync(path.join(portable, 'install-workflow.ps1'), '# installer')
+  const release = {
+    name: packageJson.name,
+    version: packageJson.version,
+    tarball: tarballName,
+    sha256: sha256('tarball'),
+    bytes: Buffer.byteLength('tarball'),
+    engines: packageJson.engines,
+  }
+  writeFileSync(path.join(dist, 'latest.json'), JSON.stringify(release))
+  writeFileSync(path.join(portable, 'release.json'), JSON.stringify(release))
+  writeFileSync(`${tarball}.sha256`, `${sha256('tarball')}  ${tarballName}\n`)
+  writeFileSync(`${zip}.sha256`, `${sha256('portable zip')}  demo-package-1.2.3-portable.zip\n`)
+
+  assert.deepEqual(verifyArtifacts(root, packageJson), release)
+  writeFileSync(zip, 'tampered after checksums')
+  assert.throws(() => verifyArtifacts(root, packageJson), /校验文件|内容不一致/)
+})
+
+test('npm registry lookup encodes scoped and unscoped package names', () => {
+  assert.equal(encodePackageName('dsh-workflow-tracker'), 'dsh-workflow-tracker')
+  assert.equal(encodePackageName('@scope/pkg'), '@scope%2fpkg')
+  assert.equal(
+    buildVersionUrl('@scope/pkg', '1.2.3', 'https://registry.npmjs.org'),
+    'https://registry.npmjs.org/@scope%2fpkg/1.2.3',
+  )
+})
+
+test('npm version lookup distinguishes missing, matching, and conflicting versions', async (t) => {
+  const integrity = 'sha512-dGlzdC1pbnRlZ3JpdHk='
+  let mode = 'missing'
+  let calls = 0
+  const server = createServer((request, response) => {
+    calls += 1
+    if (mode === 'missing') {
+      response.writeHead(404, { 'content-type': 'application/json' }).end('{}')
+      return
+    }
+    if (mode === 'unavailable') {
+      response.writeHead(500, { 'content-type': 'text/plain' }).end('try later')
+      return
+    }
+    const remoteIntegrity = mode === 'conflict' ? 'sha512-ZGlmZmVyZW50' : integrity
+    if (mode === 'delayed' && calls < 3) {
+      response.writeHead(404, { 'content-type': 'application/json' }).end('{}')
+      return
+    }
+    response.writeHead(200, { 'content-type': 'application/json' })
+      .end(JSON.stringify({ dist: { integrity: remoteIntegrity } }))
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => new Promise((resolve) => server.close(resolve)))
+  const registry = `http://127.0.0.1:${server.address().port}/`
+  const options = { name: 'dsh-workflow-tracker', version: '0.2.0', integrity, registry, retryDelays: [] }
+
+  assert.deepEqual((await checkPublishedVersion(options)).exists, false)
+
+  mode = 'matching'
+  assert.deepEqual(await checkPublishedVersion(options), {
+    exists: true,
+    url: `${registry}dsh-workflow-tracker/0.2.0`,
+    integrity,
+  })
+
+  mode = 'conflict'
+  await assert.rejects(() => checkPublishedVersion(options), /已存在，但内容与本次构建不同/)
+
+  mode = 'unavailable'
+  calls = 0
+  await assert.rejects(
+    () => checkPublishedVersion({ ...options, retryDelays: [15] }),
+    /HTTP 500/,
+  )
+  assert.equal(calls, 2)
+
+  mode = 'delayed'
+  calls = 0
+  const delayed = await checkPublishedVersion({ ...options, expectExists: true, retryDelays: [10, 10] })
+  assert.equal(delayed.exists, true)
+  assert.equal(calls, 3)
+})

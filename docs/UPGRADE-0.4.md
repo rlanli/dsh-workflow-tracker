@@ -31,9 +31,9 @@
 | Desktop 组合 | `plugin_manager set_bundle` 结果 `application: applied`；`include:dsh-workflow-tracker` 为 `enabled: true`、`fiberPhase: active`。 |
 | Client 注册 | 实时 `sidebar.right.pane.tab` 参与者包含 `@local/dsh-workflow-tracker/workflow`，`active: true`。 |
 | 真实 GUI | 更新后的 Desktop 窗口直接显示 Workflow 面板，读取并展示原有 `WORKFLOW.md` 的状态 `1/3`、第一阶段 done、第二阶段 active、第三阶段 pending，以及当前阶段的完整提示词预览；见 [升级后实拍](screenshots/workflow-0.4-alpha.2.png)。 |
-| 回归测试 | 使用新版运行时随附的 Node `v24.22.3` 与 pnpm `11.28.5` 重新运行，28 项全部通过（解析、提示词、保字节写入、服务并发/错误、客户端状态文案与模板）。 |
+| 回归测试 | 使用新版运行时随附的 Node `v24.22.3` 与 pnpm `11.28.5` 重新运行，当时的 28 项全部通过（解析、提示词、保字节写入、服务并发/错误、客户端状态文案与模板）。 |
 | 数据完整性 | 修复与复验未改动工作流文件；SHA-256 仍为 `DCFD7B95…2A96C62E`，状态仍为 `done / active / pending`。 |
-| 测试限制 | 本次成功地在更新后的 GUI 观察了真实加载、宿主读取与面板渲染；CUA 在更新后的 Electron 上无法以非系统输入点击独立右侧 WebContents，系统输入审批又超时，因此没有在升级后的 GUI 里重复实点复制/推进。这两条共享的 RPC/写入路径由 28 项回归测试覆盖，并且运行时代码未改。 |
+| 测试限制 | 本次成功地在更新后的 GUI 观察了真实加载、宿主读取与面板渲染；CUA 在更新后的 Electron 上无法以非系统输入点击独立右侧 WebContents，系统输入审批又超时，因此没有在升级后的 GUI 里重复实点复制/推进。这两条共享的 RPC/写入路径由当时的 28 项回归测试覆盖，并且运行时代码未改。 |
 
 ## 回滚/后续
 

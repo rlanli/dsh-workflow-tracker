@@ -28,11 +28,13 @@ dsh plugin --profile web add "file:E:/path/to/dsh-workflow-tracker-0.2.0.tgz"
 
 `.tgz` 旁边有 `.sha256`，`portable.zip` 内含安装脚本、README、`latest.json`/`release.json`（版本、SHA-256、DSH 兼容范围）。安装包完全自包含，不依赖本机 `link:` 路径；各项目的 `WORKFLOW.md` 仍由项目自身保存。
 
-### 方式二：npm 发布后多机同步更新（长期维护推荐）
+### 方式二：推送到 GitHub 后自动发布 npm（长期维护推荐）
 
-源码已按公开发布准备：包名 `dsh-workflow-tracker`，清单不含 `private`，打包文件经校验。**本次交付没有以你的身份发布到 npm**；首次发布按 [分发与维护](docs/DISTRIBUTION.md) 操作一次即可。
+仓库已包含 GitHub Actions 流水线：推送到 `main` 或提交 PR 时自动测试；推送 `v*` 版本标签时自动校验标签与包版本、测试、打包、发布 npm，并创建附带 `.tgz`、便携 zip 和校验值的 GitHub Release。工作流位于 `.github/workflows/ci.yml` 与 `.github/workflows/release.yml`。
 
-发布后，任意安装只需：
+**本次交付尚未推送到 GitHub，也未以你的身份发布 npm。** 首次启用需要创建 GitHub 仓库、配置一次性 npm Token，随后切换到 npm Trusted Publishing（OIDC）；完整步骤见 [分发与维护的自动发布章节](docs/DISTRIBUTION.md)。
+
+首次发布成功后，任意安装只需：
 
 ```powershell
 dsh plugin --profile web add dsh-workflow-tracker
@@ -191,9 +193,9 @@ cd E:\Work\ds_work\dsh-workflow-tracker
 npm test
 ```
 
-现有 28 项自动化测试全部通过。测试覆盖：真实三阶段样例解析、提示词自包含字段、首阶段/已完成/未完成前置条件、中文与英文正文标题、LF/CRLF/BOM/注释字节保留、最后阶段结束、跳过中间 `done`、`[pending, active] → [pending, done]` 边缘状态的完成文案与按钮意图、空状态三阶段模板本身可被解析、陈旧版本与陈旧阶段拒绝、schema 错误、正文标记只读降级，以及宿主服务的路径限制、缺失文件、并发串行化、超大文件与只读降级回绝。宿主文件队列与当前 Web GUI 的实测记录见 [验收记录](docs/ACCEPTANCE.md)。
+现有 38 项自动化测试全部通过。测试覆盖：真实三阶段样例解析、提示词自包含字段、首阶段/已完成/未完成前置条件、中文与英文正文标题、LF/CRLF/BOM/注释字节保留、最后阶段结束、跳过中间 `done`、`[pending, active] → [pending, done]` 边缘状态的完成文案与按钮意图、空状态三阶段模板本身可被解析、陈旧版本与陈旧阶段拒绝、schema 错误、正文标记只读降级，以及宿主服务的路径限制、缺失文件、并发串行化、超大文件与只读降级回绝。新增的工作流测试还核对了触发条件、最小权限、OIDC 发布步骤、标签与版本校验、npm 已有版本完整性比较及产物校验。宿主文件队列与当前 Web GUI 的实测记录见 [验收记录](docs/ACCEPTANCE.md)。
 
-发布构建（不依赖第三方打包工具）：`pnpm run release` 会运行测试并在 `dist/` 生成 `.tgz`、SHA-256、`latest.json` 与 Windows 便携 zip；`pnpm run release:patch`（或 `:minor`、`:major`）先递增版本再打包。发布到 npm、Git/GitHub 同步和回滚步骤见 [DISTRIBUTION.md](docs/DISTRIBUTION.md)。
+发布构建（不依赖第三方打包工具）：`pnpm run release` 会运行测试并在 `dist/` 生成 `.tgz`、SHA-256、`latest.json` 与便携 zip（Windows 使用系统 `tar.exe`，Linux/macOS 使用 `zip` 命令）；`pnpm run release:patch`（或 `:minor`、`:major`）先递增版本再打包。推送标签触发 npm 自动发布、GitHub Release、多机更新与回滚步骤见 [DISTRIBUTION.md](docs/DISTRIBUTION.md)。
 
 ## 许可
 

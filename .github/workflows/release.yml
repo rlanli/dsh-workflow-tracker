@@ -1,0 +1,102 @@
+name: Release
+
+# Publishing is driven by a release tag, not by every branch push.
+# The tag must be v<package.json version>; the first job step enforces that.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Publish ${{ github.ref_name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node.js and npm registry
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+
+      - name: Install npm CLI for trusted publishing
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --global npm@12.2.3 --no-audit --no-fund
+          npm --version
+
+      - name: Validate tag and prepare repository metadata
+        id: release
+        shell: bash
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node scripts/check-release.mjs --tag "$GITHUB_REF_NAME" --prepare-github-repository
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build release artifacts
+        run: npm run release
+
+      - name: Verify release artifacts
+        run: node scripts/check-release.mjs --artifacts
+
+      - name: Check whether this version is already on npm
+        id: npm_state
+        shell: bash
+        run: node scripts/npm-version-state.mjs
+
+      - name: Publish to npm
+        if: ${{ steps.npm_state.outputs.exists != 'true' }}
+        shell: bash
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          HAS_NPM_TOKEN: ${{ secrets.NPM_TOKEN != '' }}
+        run: |
+          set -euo pipefail
+          if [ "$HAS_NPM_TOKEN" = "true" ]; then
+            echo "::warning title=npm bootstrap token::NPM_TOKEN is configured. npm prefers OIDC when a Trusted Publisher is configured and otherwise falls back to this token."
+          fi
+          npm publish --access public
+
+      - name: Verify npm publication
+        shell: bash
+        run: node scripts/npm-version-state.mjs --expect-exists
+
+      - name: Create or update GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          PKG_NAME: ${{ steps.release.outputs.name }}
+          ARTIFACT_BASE: ${{ steps.release.outputs.artifact_base }}
+        run: |
+          set -euo pipefail
+          TGZ="dist/${ARTIFACT_BASE}.tgz"
+          ZIP="dist/${ARTIFACT_BASE}-portable.zip"
+          ASSETS=("$TGZ" "$TGZ.sha256" "$ZIP" "$ZIP.sha256" "dist/latest.json")
+          if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${ASSETS[@]}" --repo "$GH_REPO" --clobber
+          else
+            gh release create "$TAG" "${ASSETS[@]}" --repo "$GH_REPO" --verify-tag \
+              --title "${PKG_NAME} ${TAG}" --generate-notes
+          fi
