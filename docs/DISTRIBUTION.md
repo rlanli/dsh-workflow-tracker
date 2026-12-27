@@ -2,6 +2,8 @@
 
 插件运行时面（`index.js`、`client.js`、`lib/`、`vendor/`、`cordis.patch.yml`、`locale/`）与每个项目的 `WORKFLOW.md` 是分开的：迁移/更新插件不会接触项目数据，项目文件建议随项目仓库或项目目录备份迁移。
 
+首次上线时遇到的网络、2FA、OIDC、异步发布等问题及排查过程见 [发布流程复盘](RELEASE-LESSONS.md)。
+
 ## 1. 当前发行物
 
 发行目录 `dist/` 中有：
