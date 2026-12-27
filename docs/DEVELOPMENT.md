@@ -15,9 +15,9 @@ dsh plugin --profile web add "link:E:/Work/ds_work/dsh-workflow-tracker"
 ## 代码结构
 
 - `index.js`：DSH 插件入口。
-- `lib/service.js`：宿主侧服务、配置与会话工作目录解析。
-- `lib/workflow.js`：YAML 解析、提示词生成和保字节状态写入。
-- `client.js`：右侧栏面板 UI、客户端注册与交互。
+- `lib/service.js`：宿主侧服务、配置与会话工作目录解析；快照透传 `prompt`、`prompts`（每个 active 阶段一份）与推进/回撤结果；Remote 方法为 `getState`、`advanceStage` 和 `rollbackStage`。
+- `lib/workflow.js`：version 1/2 YAML 解析、并行分支组状态校验、提示词生成、保字节状态写入，以及带依赖级联的步骤回撤。
+- `client.js`：右侧栏面板 UI、并行组/分支进度视图、多 active 分支切换、已完成阶段回撤按钮、客户端注册与交互。
 - `vendor/yaml`：随包内置的 `yaml` 2.9.1（ISC，保留 LICENSE），因此无需额外下载运行时依赖。
 - `scripts/install-workflow.ps1`：Windows 便携包离线安装脚本。
 - `scripts/release.mjs`：版本递增、测试、构建和便携包生成。
@@ -32,13 +32,16 @@ cd E:\Work\ds_work\dsh-workflow-tracker
 npm test
 ```
 
-当前共 39 项自动化测试，覆盖：
+当前共 65 项自动化测试，覆盖：
 
-- 真实三阶段样例解析、提示词自包含字段与前置条件；
+- version 1 三阶段样例解析、提示词自包含字段与前置条件；并行分支组示例文件解析与完整汇合流程；
+- version 2 并行分支组解析（分支内顺序、分支间独立、全部分支完成后汇合）、多 active、`A → [B1→C1→D1, B2→C2, B3→C3→D3→E3] → F` 完整流程、分支切换与按钮/反馈文案、组件渲染树；
+- 回撤：version 1 线性级联、跳步时目标恢复为 `pending`、version 2 分支内/汇合后/组前阶段的级联回退、同组其它分支不受影响、错误码与字节保真；
+- 面板动态内容使用稳定 key，顶部提示出现/消失或切换分支时不会重挂载步骤条和当前阶段卡片（防止滚动位置丢失）；
 - 中文与英文正文标题、缺失说明兜底；
-- LF/CRLF/BOM/注释的字节保留，最后阶段结束、跳过中间 `done` 和边缘状态文案；
-- 陈旧版本、陈旧阶段、非法 schema、正文标记只读降级；
-- 宿主服务的路径限制、缺失文件、并发串行化、超大文件与只读降级回绝；
+- LF/CRLF/BOM/注释的字节保留，最后阶段结束、跳过中间 `done` 和边缘状态文案；version 2 一次推进修改多个 status 时同样保字节；
+- 陈旧版本、陈旧阶段、多 active 未指定分支、非法 schema、嵌套并行组、重复 id、非法分支/流程块状态、正文标记只读降级；
+- 宿主服务的路径限制、缺失文件、并发串行化、超大文件与只读降级回绝；version 2 快照的每分支提示词与按所选分支推进/回撤；Remote 方法描述符包含 `rollbackStage`；
 - 发布前标签校验、OIDC 发布步骤、npm 版本完整性比较及产物校验。
 
 宿主文件队列与 GUI 验收记录见 [ACCEPTANCE.md](ACCEPTANCE.md)。

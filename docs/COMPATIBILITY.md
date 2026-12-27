@@ -56,7 +56,7 @@ DSH 自身在两个版本之间有较多变化；已安装的 `0.4.0-alpha.2` �
 | 页面包含 `dsh-workflow-tracker/client.js` | 是 | 是 |
 | Client bundle 下载 | HTTP 200；包含 `sidebarRightTabs`、`slots.inject`、标签 ID | HTTP 200；相同 |
 | Host RPC 探针 `workflowTracker/getState`（不存在的会话） | HTTP 200，返回插件自己的 `SESSION_NOT_FOUND` | HTTP 200，返回插件自己的 `SESSION_NOT_FOUND` |
-| 与 DSH 版本无关的插件测试（Node 24.22.3） | 39 项通过 | 同左 |
+| 与 DSH 版本无关的插件测试（Node 24.22.3） | 65 项通过 | 同左 |
 
 Host RPC 返回 `SESSION_NOT_FOUND` 而不是“无此服务/方法”，证明 Host 插件和 Typert 网关在 rc.5 中已实际注册；页面下发并由服务器输出的 Client bundle 包含正确的注册代码，证明 rc.5 识别了该插件的客户端入口。完整的 GUI 点击流程没有在 rc.5 上重新逐项复测；运行时源码没有改变，现有 GUI 验收记录见 [ACCEPTANCE.md](ACCEPTANCE.md)。本次验证范围是“可安装、可加载、RPC 可用、Client 资源可下发”，不是对每个按钮在 rc.5 上的重新验收。
 
@@ -84,6 +84,6 @@ Host RPC 返回 `SESSION_NOT_FOUND` 而不是“无此服务/方法”，证明 
 2. 检查 `--dump-config` 中存在 `id: dsh-workflow-tracker`。
 3. 启动 web profile，确认页面能加载 `dsh-workflow-tracker/client.js`。
 4. 用不存在的会话调用 `workflowTracker/getState`，应返回结构化的 `SESSION_NOT_FOUND`；如果返回未知服务/方法或页面没有 bundle，则说明接口已变化，不能只放宽 `engines.dsh`。
-5. 需要时在实际 GUI 中走一遍 Workflow 面板的打开、复制和推进流程；宿主服务与文件写入已由 39 项自动化测试覆盖。
+5. 需要时在实际 GUI 中走一遍 Workflow 面板的打开、复制和推进流程；宿主服务与文件写入已由 65 项自动化测试覆盖。
 
 相关文档：[发布流程复盘](RELEASE-LESSONS.md)、[升级到 0.4.0-alpha.2 的历史记录](UPGRADE-0.4.md)、[开发与维护](DEVELOPMENT.md)。

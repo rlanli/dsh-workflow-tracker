@@ -217,3 +217,108 @@ test('oversized and non-file workflows are rejected before read or write', async
   assert.equal(directorySnapshot.status, 'error')
   assert.equal(directorySnapshot.error.code, 'WORKFLOW_NOT_FILE')
 })
+
+test('version 2 snapshots expose per-branch prompts and advance or roll back only the chosen stage', async () => {
+  const source = `---
+workflow: parallel-service
+version: 2
+project: 并行服务
+notes: []
+stages:
+  - id: A
+    title: 准备
+    status: active
+  - type: parallel
+    id: g
+    title: 并行组
+    branches:
+      - id: b1
+        title: 分支一
+        stages:
+          - id: B1
+            title: B1
+            status: pending
+          - id: C1
+            title: C1
+            status: pending
+      - id: b2
+        title: 分支二
+        stages:
+          - id: B2
+            title: B2
+            status: pending
+          - id: C2
+            title: C2
+            status: pending
+  - id: F
+    title: 收尾
+    status: pending
+---
+`
+  const { ctx, session, target } = await fixture(source)
+  const service = new WorkflowTrackerService(ctx)
+  const before = await service.getState(session.id)
+  assert.equal(before.status, 'ready')
+  assert.deepEqual(Object.keys(before.prompts), ['A'])
+  assert.equal(before.prompt, before.prompts.A)
+  const afterA = await service.advanceStage(session.id, 'A', before.revision)
+  assert.equal(afterA.ok, true)
+  assert.deepEqual(afterA.snapshot.state.activeStageIds, ['B1', 'B2'])
+  assert.deepEqual(Object.keys(afterA.snapshot.prompts).sort(), ['B1', 'B2'])
+  assert.equal(afterA.snapshot.prompt, afterA.snapshot.prompts.B1)
+  assert.match(afterA.snapshot.prompts.B2, /## 并行组协作边界/)
+  const afterB2 = await service.advanceStage(session.id, 'B2', afterA.snapshot.revision)
+  assert.equal(afterB2.ok, true)
+  assert.deepEqual(afterB2.snapshot.state.activeStageIds, ['B1', 'C2'])
+  assert.deepEqual(Object.keys(afterB2.snapshot.prompts).sort(), ['B1', 'C2'])
+  assert.match(afterB2.snapshot.prompts.C2, /同一并行分支「分支二」的前置阶段「B2」/)
+  assert.equal(afterB2.snapshot.state.stages.find(stage => stage.id === 'F').status, 'pending')
+  const persisted = await readFile(target, 'utf8')
+  assert.match(persisted, /id: C2\n            title: C2\n            status: active/)
+  assert.match(persisted, /id: A\n    title: 准备\n    status: done/)
+  const rolledBack = await service.rollbackStage(session.id, 'B2', afterB2.snapshot.revision)
+  assert.equal(rolledBack.ok, true)
+  assert.deepEqual(rolledBack.snapshot.state.activeStageIds, ['B1', 'B2'])
+  assert.deepEqual(rolledBack.rollback.dependents, [{ id: 'C2', title: 'C2' }])
+  assert.deepEqual(rolledBack.rollback.current, { id: 'B2', title: 'B2' })
+  assert.deepEqual(Object.keys(rolledBack.snapshot.prompts).sort(), ['B1', 'B2'])
+  assert.equal(rolledBack.snapshot.prompt, rolledBack.snapshot.prompts.B1)
+  const afterRollback = await readFile(target, 'utf8')
+  assert.match(afterRollback, /id: C2\n            title: C2\n            status: pending/)
+  assert.match(afterRollback, /id: B2\n            title: B2\n            status: active/)
+})
+
+test('rollbackStage persists a completed stage and its dependent stages and returns a fresh snapshot', async () => {
+  const { ctx, session, target } = await fixture()
+  const service = new WorkflowTrackerService(ctx)
+  const before = await service.getState(session.id)
+  const advanced = await service.advanceStage(session.id, 'one', before.revision)
+  const rolledBack = await service.rollbackStage(session.id, 'one', advanced.snapshot.revision)
+  assert.equal(rolledBack.ok, true)
+  assert.deepEqual(rolledBack.snapshot.state.stages.map(stage => stage.status), ['active', 'pending', 'pending'])
+  assert.deepEqual(rolledBack.rollback, {
+    stage: { id: 'one', title: '第一阶段' },
+    status: 'active',
+    dependents: [{ id: 'two', title: '第二阶段' }],
+    current: { id: 'one', title: '第一阶段' },
+    branch: null,
+  })
+  assert.equal(await readFile(target, 'utf8'), SOURCE)
+  assert.match(rolledBack.snapshot.prompt, /当前阶段：第 1\/3 阶段，第一阶段（one）/)
+
+  const notDone = await service.rollbackStage(session.id, 'two', rolledBack.snapshot.revision)
+  assert.equal(notDone.ok, false)
+  assert.equal(notDone.code, 'STAGE_NOT_DONE')
+  assert.equal(await readFile(target, 'utf8'), SOURCE)
+  const missing = await service.rollbackStage(session.id, 'missing', rolledBack.snapshot.revision)
+  assert.equal(missing.code, 'STAGE_NOT_FOUND')
+  const stale = await service.rollbackStage(session.id, 'one', 'not-the-revision')
+  assert.equal(stale.code, 'STALE_REVISION')
+  const invalid = await service.rollbackStage(session.id, '', rolledBack.snapshot.revision)
+  assert.equal(invalid.code, 'INVALID_REQUEST')
+})
+
+test('the Typert Remote descriptor exposes getState, advanceStage and rollbackStage', () => {
+  const descriptor = WorkflowTrackerService.prototype['@deepseek-ai/dsh-typert-protocol/remote-methods']
+  assert.deepEqual(descriptor.methods.map(method => method.method), ['getState', 'advanceStage', 'rollbackStage'])
+})

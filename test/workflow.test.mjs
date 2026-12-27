@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import {
   advanceWorkflowText,
@@ -7,6 +8,7 @@ import {
   parseBodyMarkerFallback,
   parseWorkflow,
   revisionOf,
+  rollbackWorkflowText,
   splitFrontmatter,
   WorkflowError,
 } from '../lib/workflow.js'
@@ -214,7 +216,7 @@ test('schema failures are explicit and never partially parse statuses', () => {
   assert.throws(() => parseWorkflow(multipleActive), error => error.code === 'MULTIPLE_ACTIVE_STAGES')
   assert.throws(() => parseWorkflow('# no frontmatter'), error => error.code === 'MISSING_FRONTMATTER')
   assert.throws(() => parseWorkflow('---\nworkflow: x'), error => error.code === 'UNCLOSED_FRONTMATTER')
-  assert.throws(() => parseWorkflow(SOURCE.replace('version: 1', 'version: 2')), error => error.code === 'UNSUPPORTED_VERSION')
+  assert.throws(() => parseWorkflow(SOURCE.replace('version: 1', 'version: 3')), error => error.code === 'UNSUPPORTED_VERSION')
   assert.throws(() => parseWorkflow(SOURCE.replace('workflow: software-dev', 'workflow: [broken')), error => error.code === 'YAML_PARSE_ERROR')
   const quoted = SOURCE.replace('    status: active   # 当前阶段', '    status: "active"')
   // Quoted values still parse as state, but the surgical writer deliberately requires plain scalars.
@@ -285,4 +287,453 @@ test('frontmatter failure without usable markers returns a prompt-friendly error
   const invalid = inspectWorkflowSource(invalidMarker)
   assert.equal(invalid.status, 'error')
   assert.equal(invalid.error.code, 'BODY_MARKER_ERROR')
+})
+
+const V2_TITLES = {
+  A: '共用基础',
+  B1: '烧录方案',
+  C1: '烧录实现',
+  D1: '烧录实测',
+  B2: '测试方案',
+  C2: '测试实测',
+  B3: '通讯方案',
+  C3: '通讯实现',
+  D3: '通讯示例',
+  E3: '通讯实测',
+  F: '管理调用层',
+}
+
+const V2_BODY = `${Object.entries(V2_TITLES).map(([id, title]) => [
+  `## ${id} — ${title}`,
+  '',
+  '### 目标',
+  `${title}的目标。`,
+  '',
+  '### 边界',
+  `只做${title}范围。`,
+  '',
+  '### 必须产出',
+  `${title}的产出。`,
+  '',
+  '### 验收标准',
+  `${title}通过验收。`,
+].join('\n')).join('\n\n')}\n`
+
+function v2Source(statuses = {}) {
+  const status = id => statuses[id] ?? 'pending'
+  return `---
+# 并行示例注释需要保留
+workflow: software-dev
+version: 2
+project: 并行示例
+notes:
+  - 分支互不依赖
+stages:
+  - id: A
+    title: 共用基础
+    status: ${status('A')}   # 首阶段
+  - type: parallel
+    id: implementation
+    title: 并行业务
+    branches:
+      - id: burning
+        title: 烧录分支
+        stages:
+          - id: B1
+            title: 烧录方案
+            status: ${status('B1')}
+          - id: C1
+            title: 烧录实现
+            status: ${status('C1')}
+          - id: D1
+            title: 烧录实测
+            status: ${status('D1')}
+      - id: testing
+        title: 测试分支
+        stages:
+          - id: B2
+            title: 测试方案
+            status: ${status('B2')}
+          - id: C2
+            title: 测试实测
+            status: ${status('C2')}
+      - id: comm
+        title: 机台通讯分支
+        stages:
+          - id: B3
+            title: 通讯方案
+            status: ${status('B3')}
+          - id: C3
+            title: 通讯实现
+            status: ${status('C3')}
+          - id: D3
+            title: 通讯示例
+            status: ${status('D3')}
+          - id: E3
+            title: 通讯实测
+            status: ${status('E3')}
+  - id: F
+    title: 管理调用层
+    status: ${status('F')}
+---
+
+${V2_BODY}`
+}
+
+const V2_SOURCE = v2Source({ A: 'active' })
+
+function advanceSequence(source, ids) {
+  let current = source
+  let state
+  const transitions = []
+  for (const id of ids) {
+    const result = advanceWorkflowText(current, { expectedStageId: id })
+    current = result.source
+    state = result.state
+    transitions.push(result.transition)
+  }
+  return { source: current, state, transitions }
+}
+
+function v2AtF() {
+  return advanceSequence(V2_SOURCE, ['A', 'B1', 'C1', 'B2', 'C2', 'B3', 'C3', 'D3', 'D1', 'E3']).source
+}
+
+test('version 2 parses parallel branch groups with per-stage metadata', () => {
+  const state = parseWorkflow(V2_SOURCE)
+  assert.equal(state.version, 2)
+  assert.deepEqual(state.activeStageIds, ['A'])
+  assert.equal(state.activeStageId, 'A')
+  assert.deepEqual(state.counts, { total: 11, done: 0, active: 1, pending: 10 })
+  assert.equal(state.warnings.length, 0)
+  assert.deepEqual(state.blocks.map(block => [block.id, block.type, block.status]), [
+    ['A', 'stage', 'active'],
+    ['implementation', 'parallel', 'pending'],
+    ['F', 'stage', 'pending'],
+  ])
+  const group = state.blocks[1]
+  assert.deepEqual(group.branches.map(branch => [branch.id, branch.title, branch.status]), [
+    ['burning', '烧录分支', 'pending'],
+    ['testing', '测试分支', 'pending'],
+    ['comm', '机台通讯分支', 'pending'],
+  ])
+  assert.deepEqual(group.branches.map(branch => branch.stageIds), [
+    ['B1', 'C1', 'D1'],
+    ['B2', 'C2'],
+    ['B3', 'C3', 'D3', 'E3'],
+  ])
+  const c1 = state.stages.find(stage => stage.id === 'C1')
+  assert.equal(c1.blockId, 'implementation')
+  assert.equal(c1.blockType, 'parallel')
+  assert.equal(c1.branchId, 'burning')
+  assert.equal(c1.branchTitle, '烧录分支')
+  assert.equal(c1.branchIndex, 0)
+  assert.equal(c1.branchStageIndex, 1)
+  assert.equal(c1.branchStageCount, 3)
+  assert.equal(c1.goal, '烧录实现的目标。')
+  const f = state.stages.find(stage => stage.id === 'F')
+  assert.equal(f.blockType, 'stage')
+  assert.equal(f.branchId, null)
+})
+
+test('parallel branches advance independently and only join before the next block', () => {
+  const afterA = advanceWorkflowText(V2_SOURCE, { expectedStageId: 'A' })
+  assert.deepEqual(afterA.state.activeStageIds, ['B1', 'B2', 'B3'])
+  assert.deepEqual(afterA.transition.activated.map(stage => stage.id), ['B1', 'B2', 'B3'])
+  assert.equal(afterA.transition.current.id, 'B1')
+  assert.equal(afterA.transition.branch, null)
+  assert.equal(afterA.transition.branchCompleted, false)
+  assert.equal(afterA.transition.groupCompleted, false)
+  assert.equal(afterA.state.counts.active, 3)
+  assert.equal(afterA.state.blocks[1].status, 'active')
+  assert.equal(afterA.state.blocks[2].status, 'pending')
+  assert.equal(afterA.state.stages.find(stage => stage.id === 'F').status, 'pending')
+  assert.equal(afterA.edits.length, 4)
+  assert.equal(splitFrontmatter(afterA.source).body, splitFrontmatter(V2_SOURCE).body)
+  assert.match(afterA.source, /# 并行示例注释需要保留/)
+
+  const b1 = advanceWorkflowText(afterA.source, { expectedStageId: 'B1' })
+  assert.deepEqual(b1.state.activeStageIds, ['C1', 'B2', 'B3'])
+  assert.equal(b1.transition.branch.id, 'burning')
+  assert.equal(b1.transition.branchCompleted, false)
+  assert.equal(b1.transition.current.id, 'C1')
+  const b2 = advanceWorkflowText(afterA.source, { expectedStageId: 'B2' })
+  assert.deepEqual(b2.state.activeStageIds, ['B1', 'C2', 'B3'])
+  assert.deepEqual(b2.transition.activated.map(stage => stage.id), ['C2'])
+  const b3 = advanceWorkflowText(afterA.source, { expectedStageId: 'B3' })
+  assert.deepEqual(b3.state.activeStageIds, ['B1', 'B2', 'C3'])
+
+  const inspected = inspectWorkflowSource(b1.source)
+  assert.deepEqual(Object.keys(inspected.prompts).sort(), ['B2', 'B3', 'C1'])
+  assert.match(inspected.prompts.C1, /同一并行分支「烧录分支」的前置阶段「烧录方案」（B1）已完成/)
+  assert.match(inspected.prompts.C1, /## 并行组协作边界/)
+  assert.match(inspected.prompts.C1, /本分支第 2\/3 个阶段/)
+  assert.doesNotMatch(inspected.prompts.C1, /（B2）|（B3）/)
+  assert.equal(inspected.prompt, inspected.prompts.C1)
+
+  const progress = advanceSequence(afterA.source, ['B1', 'C1', 'B2', 'C2', 'B3', 'C3', 'D3', 'D1'])
+  const c2Transition = progress.transitions[3]
+  assert.equal(c2Transition.completed.id, 'C2')
+  assert.equal(c2Transition.current, null)
+  assert.deepEqual(c2Transition.activated, [])
+  assert.equal(c2Transition.branchCompleted, true)
+  assert.equal(c2Transition.groupCompleted, false)
+  const d1Transition = progress.transitions[7]
+  assert.equal(d1Transition.completed.id, 'D1')
+  assert.equal(d1Transition.current, null)
+  assert.deepEqual(d1Transition.activated, [])
+  assert.equal(d1Transition.branchCompleted, true)
+  assert.equal(d1Transition.groupCompleted, false)
+  assert.deepEqual(progress.state.activeStageIds, ['E3'])
+  assert.equal(progress.state.stages.find(stage => stage.id === 'F').status, 'pending')
+
+  const finish = advanceWorkflowText(progress.source, { expectedStageId: 'E3' })
+  assert.deepEqual(finish.state.activeStageIds, ['F'])
+  assert.deepEqual(finish.transition.activated.map(stage => stage.id), ['F'])
+  assert.equal(finish.transition.branchCompleted, true)
+  assert.equal(finish.transition.branch.id, 'comm')
+  assert.equal(finish.transition.groupCompleted, true)
+  assert.equal(finish.state.blocks[1].status, 'done')
+  assert.equal(finish.state.blocks[2].status, 'active')
+  const final = advanceWorkflowText(finish.source, { expectedStageId: 'F' })
+  assert.equal(final.transition.current, null)
+  assert.deepEqual(final.state.counts, { total: 11, done: 11, active: 0, pending: 0 })
+  assert.equal(final.state.activeIndex, -1)
+  assert.equal(final.state.activeStageId, null)
+  assert.deepEqual(final.state.activeStageIds, [])
+  const noPrompt = inspectWorkflowSource(final.source)
+  assert.equal(noPrompt.prompt, null)
+  assert.deepEqual(noPrompt.prompts, {})
+  assert.throws(() => advanceWorkflowText(final.source, {}), error => error.code === 'NO_ACTIVE_STAGE')
+})
+
+test('version 2 requires an explicit active branch when several stages are active', () => {
+  const afterA = advanceWorkflowText(V2_SOURCE, { expectedStageId: 'A' })
+  assert.throws(() => advanceWorkflowText(afterA.source, {}), error => error.code === 'AMBIGUOUS_ACTIVE_STAGE')
+  assert.throws(() => advanceWorkflowText(afterA.source, { expectedStageId: 'A' }), error => error.code === 'STALE_STAGE')
+  const result = advanceWorkflowText(afterA.source, { expectedStageId: 'B2' })
+  assert.equal(result.transition.completed.id, 'B2')
+  assert.equal(result.state.activeStageIds.includes('B2'), false)
+  assert.equal(result.state.activeStageIds.includes('C2'), true)
+  assert.equal(result.state.activeStageIds.includes('B1'), true)
+})
+
+test('version 2 advances preserve CRLF, BOM, comments and every other byte', () => {
+  const crlf = `\uFEFF${V2_SOURCE.replace(/\n/g, '\r\n')}\r\n\r\n`
+  const result = advanceWorkflowText(crlf, { expectedStageId: 'A' })
+  assert.ok(result.source.startsWith('\uFEFF---\r\n'))
+  const expected = crlf
+    .replace('status: active   # 首阶段', 'status: done   # 首阶段')
+    .replace('title: 烧录方案\r\n            status: pending', 'title: 烧录方案\r\n            status: active')
+    .replace('title: 测试方案\r\n            status: pending', 'title: 测试方案\r\n            status: active')
+    .replace('title: 通讯方案\r\n            status: pending', 'title: 通讯方案\r\n            status: active')
+  assert.equal(result.source, expected)
+  assert.equal(result.source.endsWith('\r\n\r\n'), true)
+  assert.match(result.source, /# 并行示例注释需要保留/)
+})
+
+test('version 2 rejects impossible branch, order and block states', () => {
+  const cases = [
+    ['no active anywhere', {}, 'INVALID_BLOCK_SEQUENCE'],
+    ['two active in one branch', { A: 'done', B1: 'active', C1: 'active', B2: 'active', B3: 'active' }, 'INVALID_BRANCH_STATE'],
+    ['done after pending in a branch', { A: 'done', B1: 'done', C1: 'pending', D1: 'done', B2: 'active', B3: 'active' }, 'INVALID_BRANCH_STATE'],
+    ['unfinished branch without active', { A: 'done', B1: 'done', C1: 'pending', D1: 'pending', B2: 'active', B3: 'active' }, 'INVALID_BRANCH_STATE'],
+    ['later block already done', { A: 'active', F: 'done' }, 'INVALID_BLOCK_SEQUENCE'],
+    ['later branch group already active', { A: 'active', B1: 'active' }, 'INVALID_BLOCK_SEQUENCE'],
+    ['later normal stage active after group', { A: 'done', B1: 'active', B2: 'active', B3: 'active', F: 'active' }, 'INVALID_BLOCK_SEQUENCE'],
+  ]
+  for (const [label, statuses, code] of cases) {
+    assert.throws(() => parseWorkflow(v2Source(statuses)), error => error instanceof WorkflowError && error.code === code, `${label}: expected ${code}`)
+  }
+})
+
+test('version 2 rejects duplicate ids, colliding group ids and nested parallel groups', () => {
+  const valid = V2_SOURCE
+  assert.throws(
+    () => parseWorkflow(valid.replace('          - id: B2', '          - id: B1')),
+    error => error.code === 'DUPLICATE_STAGE_ID',
+  )
+  assert.throws(
+    () => parseWorkflow(valid.replace('      - id: testing', '      - id: burning')),
+    error => error.code === 'DUPLICATE_BRANCH_ID',
+  )
+  assert.throws(
+    () => parseWorkflow(valid.replace('    id: implementation', '    id: B1')),
+    error => error.code === 'DUPLICATE_BLOCK_ID',
+  )
+  assert.throws(
+    () => parseWorkflow(valid.replace('  - id: F', '  - id: implementation')),
+    error => error.code === 'DUPLICATE_BLOCK_ID',
+  )
+  const nested = valid.replace(
+    '          - id: B1\n            title: 烧录方案\n            status: pending',
+    '          - type: parallel\n            id: nested\n            title: 嵌套并行组\n            branches: []',
+  )
+  assert.throws(() => parseWorkflow(nested), error => error.code === 'UNSUPPORTED_NESTED_PARALLEL')
+})
+
+test('version 2 quoted status remains readable but advancing refuses to rewrite it', () => {
+  const quoted = V2_SOURCE.replace('status: active   # 首阶段', 'status: "active"   # 首阶段')
+  assert.equal(parseWorkflow(quoted).activeStageId, 'A')
+  assert.throws(
+    () => advanceWorkflowText(quoted, { expectedStageId: 'A' }),
+    error => error.code === 'UNSUPPORTED_STATUS_STYLE',
+  )
+})
+
+test('shipped parallel-branches example is valid and joins before the management block', () => {
+  const example = readFileSync(new URL('../examples/parallel-branches/WORKFLOW.md', import.meta.url), 'utf8')
+  const state = parseWorkflow(example)
+  assert.equal(state.version, 2)
+  assert.deepEqual(state.activeStageIds, ['A'])
+  assert.equal(state.warnings.length, 0)
+  assert.equal(state.blocks[1].branches.length, 3)
+  const progress = advanceSequence(example, ['A', 'B1', 'C1', 'D1', 'B2', 'C2', 'B3', 'C3', 'D3'])
+  assert.deepEqual(progress.state.activeStageIds, ['E3'])
+  assert.equal(progress.state.stages.find(stage => stage.id === 'F').status, 'pending')
+  const finish = advanceWorkflowText(progress.source, { expectedStageId: 'E3' })
+  assert.deepEqual(finish.state.activeStageIds, ['F'])
+  const final = advanceWorkflowText(finish.source, { expectedStageId: 'F' })
+  assert.equal(final.state.stages.find(stage => stage.id === 'F').status, 'done')
+})
+
+test('version 1 rollback reopens a completed stage and resets its dependent stages', () => {
+  const progressed = advanceSequence(SOURCE, ['arch', 'skeleton'])
+  assert.deepEqual(progressed.state.stages.map(stage => stage.status), ['done', 'done', 'active'])
+  const result = rollbackWorkflowText(progressed.source, { stageId: 'skeleton' })
+  assert.deepEqual(result.state.stages.map(stage => stage.status), ['done', 'active', 'pending'])
+  assert.deepEqual(result.rollback.stage, { id: 'skeleton', title: '架构骨架' })
+  assert.equal(result.rollback.status, 'active')
+  assert.deepEqual(result.rollback.dependents, [{ id: 'verify', title: '实测验收' }])
+  assert.deepEqual(result.rollback.current, { id: 'skeleton', title: '架构骨架' })
+  assert.equal(result.rollback.branch, null)
+  assert.equal(result.revision, revisionOf(result.source))
+  assert.equal(result.edits.length, 2)
+  assert.equal(splitFrontmatter(result.source).body, splitFrontmatter(progressed.source).body)
+
+  const first = rollbackWorkflowText(progressed.source, { stageId: 'arch' })
+  assert.deepEqual(first.state.stages.map(stage => stage.status), ['active', 'pending', 'pending'])
+  assert.deepEqual(first.rollback.dependents.map(stage => stage.id), ['skeleton', 'verify'])
+  assert.deepEqual(first.rollback.current, { id: 'arch', title: '整体方案' })
+
+  const allDone = advanceSequence(SOURCE, ['arch', 'skeleton', 'verify']).source
+  const last = rollbackWorkflowText(allDone, { stageId: 'verify' })
+  assert.deepEqual(last.state.stages.map(stage => stage.status), ['done', 'done', 'active'])
+  assert.deepEqual(last.rollback.dependents, [])
+  assert.deepEqual(last.rollback.current, { id: 'verify', title: '实测验收' })
+})
+
+test('version 1 rollback of a jumped-ahead stage also resets later done stages', () => {
+  const jumped = SOURCE
+    .replace('title: 架构骨架\n    status: pending', 'title: 架构骨架\n    status: done')
+    .replace('title: 实测验收\n    status: pending', 'title: 实测验收\n    status: done')
+  assert.deepEqual(parseWorkflow(jumped).stages.map(stage => stage.status), ['active', 'done', 'done'])
+  const result = rollbackWorkflowText(jumped, { stageId: 'skeleton' })
+  assert.deepEqual(result.state.stages.map(stage => stage.status), ['active', 'pending', 'pending'])
+  assert.equal(result.rollback.status, 'pending')
+  assert.deepEqual(result.rollback.dependents, [{ id: 'verify', title: '实测验收' }])
+  assert.deepEqual(result.rollback.current, { id: 'arch', title: '整体方案' })
+})
+
+test('rollback rejects pending, missing, unknown and stale targets', () => {
+  assert.throws(() => rollbackWorkflowText(SOURCE, { stageId: 'arch' }), error => error.code === 'STAGE_NOT_DONE')
+  assert.throws(() => rollbackWorkflowText(SOURCE, { stageId: 'missing' }), error => error.code === 'STAGE_NOT_FOUND')
+  assert.throws(() => rollbackWorkflowText(SOURCE, {}), error => error.code === 'INVALID_ROLLBACK_TARGET')
+  assert.throws(
+    () => rollbackWorkflowText(SOURCE, { stageId: 'arch', expectedRevision: 'outdated' }),
+    error => error.code === 'STALE_REVISION',
+  )
+})
+
+test('version 2 rollback reopens a branch stage without disturbing sibling branches', () => {
+  const afterA = advanceWorkflowText(V2_SOURCE, { expectedStageId: 'A' })
+  const b1Active = advanceWorkflowText(afterA.source, { expectedStageId: 'B1' })
+  const result = rollbackWorkflowText(b1Active.source, { stageId: 'B1' })
+  assert.equal(result.rollback.status, 'active')
+  assert.deepEqual(result.rollback.dependents, [{ id: 'C1', title: '烧录实现' }])
+  assert.deepEqual(result.rollback.current, { id: 'B1', title: '烧录方案' })
+  assert.equal(result.rollback.branch.id, 'burning')
+  assert.equal(result.rollback.branch.groupId, 'implementation')
+  assert.deepEqual(result.state.activeStageIds, ['B1', 'B2', 'B3'])
+  assert.equal(result.state.stages.find(stage => stage.id === 'C1').status, 'pending')
+  assert.equal(result.state.stages.find(stage => stage.id === 'B2').status, 'active')
+
+  const branchDone = advanceSequence(afterA.source, ['B1', 'C1', 'D1']).source
+  assert.equal(parseWorkflow(branchDone).stages.find(stage => stage.id === 'D1').status, 'done')
+  const reopened = rollbackWorkflowText(branchDone, { stageId: 'D1' })
+  assert.deepEqual(reopened.rollback.dependents, [])
+  assert.deepEqual(reopened.state.activeStageIds, ['D1', 'B2', 'B3'])
+  assert.equal(reopened.state.stages.find(stage => stage.id === 'D1').status, 'active')
+  assert.equal(reopened.state.stages.find(stage => stage.id === 'B2').status, 'active')
+})
+
+test('version 2 rollback after the join reverts the join and later blocks but not sibling branches', () => {
+  const atF = v2AtF()
+  assert.deepEqual(parseWorkflow(atF).activeStageIds, ['F'])
+  const b1 = rollbackWorkflowText(atF, { stageId: 'B1' })
+  assert.equal(b1.rollback.status, 'active')
+  assert.deepEqual(b1.rollback.dependents.map(stage => stage.id), ['C1', 'D1', 'F'])
+  assert.deepEqual(b1.state.activeStageIds, ['B1'])
+  assert.deepEqual(b1.state.blocks.map(block => [block.id, block.status]), [
+    ['A', 'done'],
+    ['implementation', 'active'],
+    ['F', 'pending'],
+  ])
+  for (const id of ['B2', 'C2', 'B3', 'C3', 'D3', 'E3']) {
+    assert.equal(b1.state.stages.find(stage => stage.id === id).status, 'done')
+  }
+
+  const d1 = rollbackWorkflowText(atF, { stageId: 'D1' })
+  assert.deepEqual(d1.rollback.dependents.map(stage => stage.id), ['F'])
+  assert.deepEqual(d1.state.activeStageIds, ['D1'])
+  const b2 = rollbackWorkflowText(atF, { stageId: 'B2' })
+  assert.deepEqual(b2.rollback.dependents.map(stage => stage.id), ['C2', 'F'])
+  assert.deepEqual(b2.state.activeStageIds, ['B2'])
+})
+
+test('version 2 rollback of a pre-group stage reopens the whole group and resets later blocks', () => {
+  const atF = v2AtF()
+  const result = rollbackWorkflowText(atF, { stageId: 'A' })
+  assert.equal(result.rollback.status, 'active')
+  assert.deepEqual(result.rollback.dependents.map(stage => stage.id), [
+    'B1', 'C1', 'D1', 'B2', 'C2', 'B3', 'C3', 'D3', 'E3', 'F',
+  ])
+  assert.deepEqual(result.state.activeStageIds, ['A'])
+  assert.deepEqual(result.state.stages.slice(1).map(stage => stage.status), Array(10).fill('pending'))
+  assert.equal(result.state.blocks[1].status, 'pending')
+  assert.equal(result.state.blocks[2].status, 'pending')
+
+  const allDone = advanceWorkflowText(atF, { expectedStageId: 'F' }).source
+  const final = rollbackWorkflowText(allDone, { stageId: 'F' })
+  assert.equal(final.rollback.status, 'active')
+  assert.deepEqual(final.rollback.dependents, [])
+  assert.deepEqual(final.state.activeStageIds, ['F'])
+  assert.equal(final.state.blocks[1].status, 'done')
+})
+
+test('version 2 rollback refuses active, missing, unknown and stale targets', () => {
+  const atF = v2AtF()
+  assert.throws(() => rollbackWorkflowText(atF, { stageId: 'F' }), error => error.code === 'STAGE_NOT_DONE')
+  assert.throws(() => rollbackWorkflowText(atF, { stageId: 'missing' }), error => error.code === 'STAGE_NOT_FOUND')
+  assert.throws(() => rollbackWorkflowText(atF, {}), error => error.code === 'INVALID_ROLLBACK_TARGET')
+  assert.throws(
+    () => rollbackWorkflowText(atF, { stageId: 'B1', expectedRevision: 'outdated' }),
+    error => error.code === 'STALE_REVISION',
+  )
+})
+
+test('version 2 rollback preserves CRLF, BOM, comments and every other byte', () => {
+  const atF = v2AtF()
+  const crlf = `\uFEFF${atF.replace(/\n/g, '\r\n')}\r\n\r\n`
+  const result = rollbackWorkflowText(crlf, { stageId: 'B1' })
+  assert.ok(result.source.startsWith('\uFEFF---\r\n'))
+  assert.equal(result.source.endsWith('\r\n\r\n'), true)
+  assert.match(result.source, /# 并行示例注释需要保留/)
+  assert.equal(splitFrontmatter(result.source).body, splitFrontmatter(crlf).body)
+  assert.equal(result.edits.length, 4)
+  const statuses = new Map(result.state.stages.map(stage => [stage.id, stage.status]))
+  assert.equal(statuses.get('B1'), 'active')
+  assert.equal(statuses.get('C1'), 'pending')
+  assert.equal(statuses.get('D1'), 'pending')
+  assert.equal(statuses.get('F'), 'pending')
 })

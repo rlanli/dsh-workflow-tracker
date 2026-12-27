@@ -13,7 +13,7 @@ window.__ModuleLoader__.load({
     const zh = {
       'tab.title': 'Workflow',
       'guide.title': 'Workflow',
-      'guide.description': '跟踪 WORKFLOW.md 阶段，并复制给其它 AI 的独立任务提示词',
+      'guide.description': '跟踪 WORKFLOW.md 阶段与并行分支，支持回撤已完成阶段，并复制给其它 AI 的独立任务提示词',
       'head.eyebrow': '工作流进度',
       'action.refresh': '重新读取 WORKFLOW.md',
       'action.refreshShort': '重新读取',
@@ -34,6 +34,8 @@ window.__ModuleLoader__.load({
       'state.transportTitle': '无法连接工作流服务',
       'state.transportHint': '请确认插件已启用且 DSH 会话仍然有效，然后重试。',
       'summary.currentStage': '当前阶段',
+      'summary.parallelBranch': '并行分支',
+      'summary.switchBranch': '选择要推进的分支',
       'summary.doneLabel': '已完成',
       'summary.allDoneTitle': '所有阶段已完成',
       'summary.allDoneBody': '流程已走到终点。可以回顾交付物，或为下一轮开发更新 WORKFLOW.md。',
@@ -52,14 +54,23 @@ window.__ModuleLoader__.load({
       'action.advanceLast': '标记完成并结束流程',
       'action.advanceNoNext': '标记本阶段完成',
       'action.advancing': '正在写入 WORKFLOW.md…',
+      'action.rollback': '回撤',
+      'action.rollbackTitle': '回撤此阶段并回退依赖步骤',
       'action.hint': '外部 AI 完成后，回到这里手动推进；插件不会调用外部 AI。外部工具改过 WORKFLOW.md 后，请先重新读取。',
       'notice.completed': '已完成：',
       'notice.next': ' → 当前阶段：',
       'notice.allDone': ' · 全部阶段已完成',
       'notice.noNext': ' · 没有后续待开始阶段；仍有未开始阶段，请手动设置下一个 active 阶段',
+      'notice.branchDone': ' · 本分支已完成，等待其它并行分支',
+      'notice.rolledBack': '已回撤：',
+      'notice.rollbackDependents': ' · 依赖步骤已回退：',
+      'notice.rollbackPending': ' · 目标阶段保持未开始（前置阶段未完成）',
+      'notice.rollbackFailed': '回撤失败：',
       'notice.refreshFailed': '重新读取失败：',
       'notice.advanceFailed': '推进失败：',
       'steps.title': '流程步骤',
+      'steps.parallelGroup': '并行组',
+      'steps.parallelHint': '各分支独立推进；全部分支完成后才进入下一步',
       'notes.title': '项目注意事项',
       'notes.empty': '项目未声明额外注意事项。',
       'footer': '状态以 WORKFLOW.md 的 frontmatter 为准 · 仅手动推进',
@@ -73,7 +84,7 @@ window.__ModuleLoader__.load({
     const en = {
       'tab.title': 'Workflow',
       'guide.title': 'Workflow',
-      'guide.description': 'Track WORKFLOW.md stages and copy self-contained prompts for other AI assistants',
+      'guide.description': 'Track WORKFLOW.md stages and parallel branches, roll back completed stages, and copy self-contained prompts for other AI assistants',
       'head.eyebrow': 'Workflow progress',
       'action.refresh': 'Reload WORKFLOW.md',
       'action.refreshShort': 'Reload',
@@ -94,6 +105,8 @@ window.__ModuleLoader__.load({
       'state.transportTitle': 'Cannot reach the workflow service',
       'state.transportHint': 'Check that the plugin is enabled and the DSH session is still live, then try again.',
       'summary.currentStage': 'Current stage',
+      'summary.parallelBranch': 'Parallel branch',
+      'summary.switchBranch': 'Choose a branch to advance',
       'summary.doneLabel': 'Done',
       'summary.allDoneTitle': 'Every stage is complete',
       'summary.allDoneBody': 'The workflow reached its end. Review the deliverables, or update WORKFLOW.md for the next round of work.',
@@ -112,14 +125,23 @@ window.__ModuleLoader__.load({
       'action.advanceLast': 'Mark done and finish',
       'action.advanceNoNext': 'Mark this stage done',
       'action.advancing': 'Writing WORKFLOW.md…',
+      'action.rollback': 'Undo',
+      'action.rollbackTitle': 'Roll back this stage and its dependent steps',
       'action.hint': 'After an external AI finishes, return here to advance manually. This plugin never calls an external AI. If an external tool edits WORKFLOW.md, reload it first.',
       'notice.completed': 'Completed: ',
       'notice.next': ' → Current stage: ',
       'notice.allDone': ' · Every stage is complete',
       'notice.noNext': ' · No later pending stage exists. Pending stages remain, so set the next active stage manually.',
+      'notice.branchDone': ' · This branch is complete; waiting for the other parallel branches',
+      'notice.rolledBack': 'Rolled back: ',
+      'notice.rollbackDependents': ' · Dependent steps reset: ',
+      'notice.rollbackPending': ' · the target stays pending because an earlier stage is still in progress',
+      'notice.rollbackFailed': 'Could not roll back: ',
       'notice.refreshFailed': 'Reload failed: ',
       'notice.advanceFailed': 'Could not advance: ',
       'steps.title': 'Workflow steps',
+      'steps.parallelGroup': 'Parallel group',
+      'steps.parallelHint': 'Branches advance independently; the next step unlocks after all finish',
       'notes.title': 'Project notes',
       'notes.empty': 'The project declared no extra notes.',
       'footer': 'Status comes from WORKFLOW.md frontmatter · Manual advancement only',
@@ -492,6 +514,73 @@ window.__ModuleLoader__.load({
         font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; line-height: 1.55;
         overflow-wrap: anywhere;
       }
+      .dsh-wft-step-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 1px; }
+      .dsh-wft-step-meta .dsh-wft-step-id { margin-top: 0; }
+      .dsh-wft-step-rollback {
+        appearance: none; flex: none; padding: 0 6px;
+        border: 1px solid var(--dsw-alias-border-l1); border-radius: 999px;
+        color: var(--dsw-alias-label-secondary); background: transparent;
+        font-size: 10.5px; font-weight: 550; line-height: 1.65; cursor: pointer;
+        transition: color .15s ease, border-color .15s ease, background-color .15s ease;
+      }
+      .dsh-wft-step-rollback:hover:not(:disabled) {
+        color: var(--dsw-alias-brand-primary);
+        border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 38%, var(--dsw-alias-border-l1));
+        background: color-mix(in srgb, var(--dsw-alias-brand-primary) 7%, transparent);
+      }
+      .dsh-wft-step-rollback:disabled { opacity: .42; cursor: not-allowed; }
+      .dsh-wft-parallel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+      .dsh-wft-parallel-title { color: var(--dsw-alias-label-primary); font-size: 13px; font-weight: 650; line-height: 1.5; overflow-wrap: anywhere; }
+      .dsh-wft-parallel.is-done .dsh-wft-parallel-title,
+      .dsh-wft-parallel.is-pending .dsh-wft-parallel-title { color: var(--dsw-alias-label-secondary); }
+      .dsh-wft-parallel-meta {
+        margin-top: 1px; color: var(--dsw-alias-label-secondary);
+        font-size: 11px; line-height: 1.55; font-variant-numeric: tabular-nums;
+      }
+      .dsh-wft-parallel-hint {
+        margin: 2px 0 9px; color: var(--dsw-alias-label-secondary);
+        font-size: 11px; line-height: 1.5; overflow-wrap: anywhere;
+      }
+      .dsh-wft-branches { display: flex; flex-direction: column; gap: 9px; }
+      .dsh-wft-branch {
+        padding: 9px 10px 10px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px;
+        background: var(--dsw-alias-bg-layer-1);
+      }
+      .dsh-wft-branch.is-pending { background: transparent; }
+      .dsh-wft-branch.is-done {
+        background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 5%, var(--dsw-alias-bg-layer-1));
+      }
+      .dsh-wft-branch-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+      .dsh-wft-branch-title { margin-right: auto; color: var(--dsw-alias-label-primary); font-size: 12px; font-weight: 650; line-height: 1.45; overflow-wrap: anywhere; }
+      .dsh-wft-branch.is-pending .dsh-wft-branch-title { color: var(--dsw-alias-label-secondary); font-weight: 550; }
+      .dsh-wft-branch-meta {
+        color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 1.5; font-variant-numeric: tabular-nums;
+      }
+      .dsh-wft-branch-stages .dsh-wft-step { padding-bottom: 11px; }
+      .dsh-wft-branch-stages .dsh-wft-step-title { font-size: 12.5px; }
+      .dsh-wft-branch-stages .dsh-wft-marker { width: 24px; height: 24px; font-size: 11px; }
+      .dsh-wft-branch-stages .dsh-wft-step { grid-template-columns: 24px minmax(0, 1fr); gap: 9px; }
+      .dsh-wft-branch-stages .dsh-wft-step:not(:last-child)::before { left: 11px; top: 25px; }
+      .dsh-wft-branch-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+      .dsh-wft-branch-tabs-label {
+        flex-basis: 100%; margin-bottom: 1px; color: var(--dsw-alias-label-secondary);
+        font-size: 11.5px; font-weight: 600; letter-spacing: .02em;
+      }
+      .dsh-wft-branch-tab {
+        appearance: none; display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
+        min-width: 0; padding: 5px 9px 6px; text-align: left; cursor: pointer;
+        border: 1px solid var(--dsw-alias-border-l1); border-radius: 9px;
+        color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2);
+        transition: background-color .15s ease, border-color .15s ease;
+      }
+      .dsh-wft-branch-tab:hover { border-color: var(--dsw-alias-border-l2); }
+      .dsh-wft-branch-tab.is-selected {
+        border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 48%, var(--dsw-alias-border-l1));
+        background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, var(--dsw-alias-bg-layer-1));
+        box-shadow: inset 2px 0 0 var(--dsw-alias-brand-primary);
+      }
+      .dsh-wft-branch-tab-title { max-width: 100%; font-size: 12px; font-weight: 650; line-height: 1.45; overflow-wrap: anywhere; }
+      .dsh-wft-branch-tab-stage { max-width: 100%; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 1.45; overflow-wrap: anywhere; }
       .dsh-wft-notes { margin-top: 17px; padding: 12px 13px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 12px; background: var(--dsw-alias-bg-layer-1); }
       .dsh-wft-notes .dsh-wft-section-title { margin-bottom: 8px; }
       .dsh-wft-notes ul { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
@@ -609,7 +698,35 @@ window.__ModuleLoader__.load({
       return state !== null && state !== undefined && state.counts.done === state.counts.total
     }
 
+    function resolveActiveStages(state) {
+      if (state === null || state === undefined || !Array.isArray(state.stages)) return []
+      const ids = Array.isArray(state.activeStageIds) && state.activeStageIds.length > 0
+        ? state.activeStageIds
+        : (state.activeIndex >= 0 ? [state.stages[state.activeIndex]?.id] : [])
+      return ids.map(id => state.stages.find(stage => stage.id === id)).filter(stage => stage !== undefined)
+    }
+
+    function promptForStage(snapshot, state, stageId) {
+      if (typeof stageId !== 'string' || stageId === '') return ''
+      const prompts = snapshot?.prompts
+      if (prompts !== null && typeof prompts === 'object' && typeof prompts[stageId] === 'string') return prompts[stageId]
+      if (state?.activeStageId === stageId && typeof snapshot?.prompt === 'string') return snapshot.prompt
+      return ''
+    }
+
     function advanceActionKey(state, active) {
+      if (state !== null && state !== undefined && Array.isArray(state.blocks) && active.blockType === 'parallel') {
+        if (active.branchStageIndex + 1 < active.branchStageCount) return 'action.advance'
+        const group = state.blocks[active.blockIndex]
+        const statusById = new Map(state.stages.map(stage => [stage.id, stage.status]))
+        const otherBranchPending = group.branches.some(branch => branch.id !== active.branchId
+          && branch.stageIds.some(id => statusById.get(id) !== 'done'))
+        if (otherBranchPending) return 'action.advanceNoNext'
+        return state.blocks[active.blockIndex + 1] === undefined ? 'action.advanceLast' : 'action.advance'
+      }
+      if (state !== null && state !== undefined && Array.isArray(state.blocks) && active.blockType === 'stage') {
+        return state.blocks[active.blockIndex + 1] === undefined ? 'action.advanceLast' : 'action.advance'
+      }
       const pendingAfter = state.stages.slice(active.index + 1).some(stage => stage.status === 'pending')
       if (pendingAfter) return 'action.advance'
       const pendingBefore = state.stages.slice(0, active.index).some(stage => stage.status === 'pending')
@@ -620,11 +737,50 @@ window.__ModuleLoader__.load({
       let text = `${t('notice.completed')}${transition.completed.title}`
       const state = snapshot?.state
       if (isCompleteState(state)) return text + t('notice.allDone')
+      if (state !== null && state !== undefined && Array.isArray(state.blocks) && Array.isArray(transition.activated)) {
+        if (transition.activated.length > 0) {
+          return text + `${t('notice.next')}${transition.activated.map(stage => stage.title).join(t('list.sep'))}`
+        }
+        if (transition.branchCompleted === true && transition.groupCompleted !== true) {
+          return text + t('notice.branchDone')
+        }
+      }
       if (state !== undefined && state !== null && state.activeIndex >= 0) {
         return text + `${t('notice.next')}${state.stages[state.activeIndex].title}`
       }
       if (transition.current !== null && transition.current !== undefined) return text + `${t('notice.next')}${transition.current.title}`
       return text + t('notice.noNext')
+    }
+
+    function rollbackNotice(rollback, t) {
+      if (rollback === null || rollback === undefined) return t('notice.rolledBack')
+      const title = rollback.stage?.title ?? ''
+      let text = `${t('notice.rolledBack')}${title}`
+      if (rollback.status === 'active') {
+        text += `${t('notice.next')}${title}`
+      } else {
+        text += t('notice.rollbackPending')
+        if (rollback.current !== null && rollback.current !== undefined && rollback.current.id !== rollback.stage?.id) {
+          text += `${t('notice.next')}${rollback.current.title}`
+        }
+      }
+      const dependents = Array.isArray(rollback.dependents) ? rollback.dependents : []
+      if (dependents.length > 0) {
+        text += `${t('notice.rollbackDependents')}${dependents.map(stage => stage.title).join(t('list.sep'))}`
+      }
+      return text
+    }
+
+    function RollbackButton({ t, stage, onRollback, canRollback }) {
+      if (stage.status !== 'done' || typeof onRollback !== 'function') return null
+      return h('button', {
+        type: 'button', className: 'dsh-wft-step-rollback',
+        onClick: () => onRollback(stage.id),
+        disabled: canRollback === false,
+        title: t('action.rollbackTitle'),
+        'aria-label': `${t('action.rollback')} ${stage.title}`,
+        'data-wf-rollback': stage.id,
+      }, t('action.rollback'))
     }
 
     function Header({ t, snapshot, refreshing, onRefresh }) {
@@ -662,9 +818,8 @@ window.__ModuleLoader__.load({
       return h('span', { className: `dsh-wft-badge dsh-wft-badge-${status}` }, t(`status.${status}`))
     }
 
-    function CurrentStage({ t, snapshot, copied, advancing, refreshing, onCopy, onAdvance }) {
+    function CurrentStage({ t, snapshot, active, prompt, copied, advancing, rollingBack, refreshing, onCopy, onAdvance }) {
       const { state } = snapshot
-      const active = state.activeIndex >= 0 ? state.stages[state.activeIndex] : undefined
       if (active === undefined) {
         const allDone = state.counts.done === state.stages.length
         return h('section', { className: 'dsh-wft-current', 'data-wf-current-stage': '' },
@@ -676,9 +831,12 @@ window.__ModuleLoader__.load({
       }
       const readOnly = snapshot.status !== 'ready'
       const missing = Array.isArray(active.missingFields) ? active.missingFields : []
+      const kicker = state.version === 2 && active.blockType === 'parallel'
+        ? `${t('summary.parallelBranch')} · ${active.branchTitle} · ${active.branchStageIndex + 1} / ${active.branchStageCount}`
+        : `${t('summary.currentStage')} · ${active.index + 1} / ${state.stages.length}`
       return h('section', { className: 'dsh-wft-current', 'data-wf-current-stage': active.id },
         h('div', { className: 'dsh-wft-current-top' },
-          h('span', { className: 'dsh-wft-kicker' }, `${t('summary.currentStage')} · ${active.index + 1} / ${state.stages.length}`),
+          h('span', { className: 'dsh-wft-kicker' }, kicker),
           h(Badge, { t, status: active.status })),
         h('h3', { className: 'dsh-wft-current-title' }, active.title),
         active.goal ? h('p', { className: 'dsh-wft-goal' }, active.goal) : null,
@@ -692,15 +850,15 @@ window.__ModuleLoader__.load({
         h('pre', {
           className: 'dsh-wft-prompt', tabIndex: 0, 'data-wf-prompt': '',
           'aria-label': t('summary.preview'), 'aria-readonly': true,
-        }, snapshot.prompt ?? ''),
+        }, prompt),
         h('div', { className: 'dsh-wft-actions' },
           h('button', {
-            type: 'button', onClick: onCopy, disabled: typeof snapshot.prompt !== 'string' || snapshot.prompt.length === 0,
+            type: 'button', onClick: onCopy, disabled: typeof prompt !== 'string' || prompt.length === 0,
             className: `dsh-wft-btn dsh-wft-btn-primary${copied ? ' dsh-wft-is-copied' : ''}`,
             'data-wf-copy': '', 'data-copied': copied ? 'true' : 'false',
           }, h(copied ? CheckIcon : CopyIcon), t(copied ? 'action.copied' : 'action.copy')),
           h('button', {
-            type: 'button', onClick: onAdvance, disabled: readOnly || advancing || refreshing,
+            type: 'button', onClick: onAdvance, disabled: readOnly || advancing || rollingBack || refreshing,
             title: readOnly ? t('state.readOnlyTitle') : undefined,
             className: 'dsh-wft-btn', 'data-wf-advance': '', 'aria-busy': advancing ? 'true' : undefined,
           }, advancing ? h('span', { className: 'dsh-wft-spinner dsh-wft-inline-spinner', 'aria-hidden': true }) : h(CheckIcon, { size: 14 }),
@@ -709,7 +867,7 @@ window.__ModuleLoader__.load({
         h('p', { className: 'dsh-wft-hint' }, t('action.hint')))
     }
 
-    function Stepper({ t, state }) {
+    function Stepper({ t, state, onRollback, canRollback }) {
       return h('section', { className: 'dsh-wft-section', 'aria-label': t('steps.title') },
         h('h3', { className: 'dsh-wft-section-title' }, t('steps.title')),
         h('ol', { className: 'dsh-wft-steps' }, state.stages.map(stage => h('li', {
@@ -723,7 +881,76 @@ window.__ModuleLoader__.load({
           h('div', { className: 'dsh-wft-step-head' },
             h('span', { className: 'dsh-wft-step-title' }, stage.title),
             h(Badge, { t, status: stage.status })),
-          h('span', { className: 'dsh-wft-step-id' }, stage.id))))))
+          h('div', { className: 'dsh-wft-step-meta' },
+            h('span', { className: 'dsh-wft-step-id' }, stage.id),
+            h(RollbackButton, { t, stage, onRollback, canRollback })))))))
+    }
+
+    function BlockStepper({ t, state, onRollback, canRollback }) {
+      const stageById = new Map(state.stages.map(stage => [stage.id, stage]))
+      const renderStageRow = (stage) => h('li', {
+        key: stage.id, className: `dsh-wft-step is-${stage.status}`,
+        'data-wf-stage': stage.id, 'data-wf-stage-status': stage.status,
+        'aria-current': stage.status === 'active' ? 'step' : undefined,
+      },
+      h('span', { className: `dsh-wft-marker is-${stage.status}`, 'aria-hidden': true },
+        stage.status === 'done' ? h(CheckIcon, { size: 14 }) : String(stage.index + 1)),
+      h('div', { className: 'dsh-wft-step-body' },
+        h('div', { className: 'dsh-wft-step-head' },
+          h('span', { className: 'dsh-wft-step-title' }, stage.title),
+          h(Badge, { t, status: stage.status })),
+        h('div', { className: 'dsh-wft-step-meta' },
+          h('span', { className: 'dsh-wft-step-id' }, stage.id),
+          h(RollbackButton, { t, stage, onRollback, canRollback }))))
+      return h('section', { className: 'dsh-wft-section', 'aria-label': t('steps.title') },
+        h('h3', { className: 'dsh-wft-section-title' }, t('steps.title')),
+        h('ol', { className: 'dsh-wft-steps' }, state.blocks.map(block => {
+          if (block.type === 'stage') return renderStageRow(stageById.get(block.stageId))
+          return h('li', {
+            key: `group:${block.id}`,
+            className: `dsh-wft-step dsh-wft-parallel is-${block.status}`,
+            'data-wf-block': block.id, 'data-wf-group': block.id, 'data-wf-group-status': block.status,
+          },
+          h('span', { className: `dsh-wft-marker is-${block.status}`, 'aria-hidden': true },
+            block.status === 'done' ? h(CheckIcon, { size: 14 }) : String(block.index + 1)),
+          h('div', { className: 'dsh-wft-step-body' },
+            h('div', { className: 'dsh-wft-parallel-head' },
+              h('span', { className: 'dsh-wft-parallel-title' }, block.title),
+              h(Badge, { t, status: block.status })),
+            h('div', { className: 'dsh-wft-parallel-meta' },
+              `${t('steps.parallelGroup')} · ${block.counts.done} / ${block.counts.total}`),
+            h('p', { className: 'dsh-wft-parallel-hint' }, t('steps.parallelHint')),
+            h('div', { className: 'dsh-wft-branches' }, block.branches.map(branch => h('div', {
+              key: branch.id,
+              className: `dsh-wft-branch is-${branch.status}`,
+              'data-wf-branch': branch.id, 'data-wf-branch-status': branch.status,
+            },
+            h('div', { className: 'dsh-wft-branch-head' },
+              h('span', { className: 'dsh-wft-branch-title' }, branch.title),
+              h('span', { className: 'dsh-wft-branch-meta' }, `${branch.counts.done} / ${branch.counts.total}`),
+              h(Badge, { t, status: branch.status })),
+            h('ol', { className: 'dsh-wft-steps dsh-wft-branch-stages' },
+              branch.stageIds.map(id => renderStageRow(stageById.get(id)))))))))
+        })))
+    }
+
+    function BranchSwitcher({ t, activeStages, selectedId, onSelect }) {
+      if (activeStages.length < 2) return null
+      return h('div', {
+        className: 'dsh-wft-branch-tabs', role: 'group',
+        'aria-label': t('summary.switchBranch'), 'data-wf-branch-tabs': '',
+      },
+      h('span', { className: 'dsh-wft-branch-tabs-label' },
+        `${t('summary.switchBranch')} · ${activeStages.length}`),
+      ...activeStages.map(stage => h('button', {
+        key: stage.id, type: 'button',
+        className: `dsh-wft-branch-tab${stage.id === selectedId ? ' is-selected' : ''}`,
+        onClick: () => onSelect(stage.id),
+        'aria-pressed': stage.id === selectedId ? 'true' : 'false',
+        'data-wf-branch-tab': stage.id,
+      },
+      h('span', { className: 'dsh-wft-branch-tab-title' }, stage.branchTitle ?? stage.title),
+      h('span', { className: 'dsh-wft-branch-tab-stage' }, `${stage.title} · ${stage.id}`))))
     }
 
     function Notes({ t, notes }) {
@@ -744,6 +971,8 @@ window.__ModuleLoader__.load({
       const [message, setMessage] = useState(null)
       const [copied, setCopied] = useState(false)
       const [advancing, setAdvancing] = useState(false)
+      const [rollingBack, setRollingBack] = useState(false)
+      const [selectedStageId, setSelectedStageId] = useState(null)
       const requestId = useRef(0)
 
       const callRpc = useCallback(async (method, args, signal) => {
@@ -783,6 +1012,8 @@ window.__ModuleLoader__.load({
         setMessage(null)
         setCopied(false)
         setAdvancing(false)
+        setRollingBack(false)
+        setSelectedStageId(null)
         const controller = new AbortController()
         void load({ signal: controller.signal })
         return () => controller.abort()
@@ -795,13 +1026,30 @@ window.__ModuleLoader__.load({
       }, [copied])
 
       const onRefresh = useCallback(() => {
-        if (refreshing || advancing) return
+        if (refreshing || advancing || rollingBack) return
         void load({ quiet: snapshot !== null })
-      }, [advancing, load, refreshing, snapshot])
+      }, [advancing, load, refreshing, rollingBack, snapshot])
+
+      const uiState = snapshot?.state ?? null
+      const activeStages = resolveActiveStages(uiState)
+      const selectedActiveId = activeStages.some(stage => stage.id === selectedStageId)
+        ? selectedStageId
+        : (activeStages[0]?.id ?? null)
+      const selectedActive = activeStages.find(stage => stage.id === selectedActiveId)
+      const selectedPrompt = selectedActive === undefined
+        ? ''
+        : promptForStage(snapshot, uiState, selectedActive.id)
+      const busy = advancing || rollingBack
+
+      const onSelectBranch = useCallback((stageId) => {
+        setSelectedStageId(stageId)
+        setCopied(false)
+        setMessage(null)
+      }, [])
 
       const onCopy = useCallback(async () => {
-        if (typeof snapshot?.prompt !== 'string' || snapshot.prompt === '') return
-        const ok = await copyText(snapshot.prompt)
+        if (typeof selectedPrompt !== 'string' || selectedPrompt === '') return
+        const ok = await copyText(selectedPrompt)
         if (ok) {
           setCopied(true)
           setMessage(null)
@@ -809,7 +1057,7 @@ window.__ModuleLoader__.load({
           setCopied(false)
           setMessage({ kind: 'error', text: t('action.copyFailed') })
         }
-      }, [snapshot, t])
+      }, [selectedPrompt, t])
 
       const onCopyTemplate = useCallback(async () => {
         const ok = await copyText(STARTER_TEMPLATE)
@@ -820,21 +1068,22 @@ window.__ModuleLoader__.load({
       }, [t])
 
       const onAdvance = useCallback(async () => {
-        if (snapshot === null || snapshot.status !== 'ready' || snapshot.state.activeIndex < 0 || advancing || refreshing) return
-        const active = snapshot.state.stages[snapshot.state.activeIndex]
+        if (snapshot === null || snapshot.status !== 'ready' || selectedActive === undefined || advancing || rollingBack || refreshing) return
         const id = ++requestId.current
         setAdvancing(true)
         setRefreshing(false)
         setCopied(false)
         setMessage(null)
         try {
-          const result = await callRpc('advanceStage', { sessionId, stageId: active.id, revision: snapshot.revision })
+          const result = await callRpc('advanceStage', { sessionId, stageId: selectedActive.id, revision: snapshot.revision })
           if (id !== requestId.current) return
           if (result.snapshot !== undefined) {
             setSnapshot(result.snapshot)
             setFatalError(null)
           }
           if (result.ok === true) {
+            const nextSelected = result.transition?.activated?.[0]?.id
+            setSelectedStageId(typeof nextSelected === 'string' ? nextSelected : null)
             setMessage({ kind: 'success', text: transitionNotice(result.snapshot, result.transition, t) })
           } else {
             setMessage({ kind: 'error', text: `${t('notice.advanceFailed')}${result.message ?? ''}` })
@@ -845,16 +1094,49 @@ window.__ModuleLoader__.load({
         } finally {
           if (id === requestId.current) setAdvancing(false)
         }
-      }, [advancing, callRpc, refreshing, sessionId, snapshot, t])
+      }, [advancing, callRpc, refreshing, rollingBack, selectedActive, sessionId, snapshot, t])
+
+      const onRollback = useCallback(async (stageId) => {
+        if (snapshot === null || snapshot.status !== 'ready' || typeof stageId !== 'string' || stageId === ''
+          || advancing || rollingBack || refreshing) return
+        const id = ++requestId.current
+        setRollingBack(true)
+        setRefreshing(false)
+        setCopied(false)
+        setMessage(null)
+        try {
+          const result = await callRpc('rollbackStage', { sessionId, stageId, revision: snapshot.revision })
+          if (id !== requestId.current) return
+          if (result.snapshot !== undefined) {
+            setSnapshot(result.snapshot)
+            setFatalError(null)
+          }
+          if (result.ok === true) {
+            const nextSelected = result.rollback?.current?.id
+            setSelectedStageId(typeof nextSelected === 'string' ? nextSelected : null)
+            setMessage({ kind: 'success', text: rollbackNotice(result.rollback, t) })
+          } else {
+            setMessage({ kind: 'error', text: `${t('notice.rollbackFailed')}${result.message ?? ''}` })
+          }
+        } catch (error) {
+          if (id !== requestId.current) return
+          setMessage({ kind: 'error', text: `${t('notice.rollbackFailed')}${error instanceof Error ? error.message : String(error)}` })
+        } finally {
+          if (id === requestId.current) setRollingBack(false)
+        }
+      }, [advancing, callRpc, refreshing, rollingBack, sessionId, snapshot, t])
 
       const status = snapshot?.status ?? (fatalError !== null ? 'transport-error' : loading ? 'loading' : 'unknown')
+      // Every transient block below keeps a stable key. Without keys, showing
+      // or hiding the top notice shifts the child indexes, remounts the step
+      // list and prompt below it, and can reset this panel's scroll position.
       const content = []
 
       if (snapshot === null && loading) {
-        content.push(h('div', { className: 'dsh-wft-loading', role: 'status', 'data-wf-loading': '' },
+        content.push(h('div', { key: 'loading', className: 'dsh-wft-loading', role: 'status', 'data-wf-loading': '' },
           h('span', { className: 'dsh-wft-spinner', 'aria-hidden': true }), t('state.loading')))
       } else if (snapshot === null && fatalError !== null) {
-        content.push(h('div', { className: 'dsh-wft-empty', role: 'alert', 'data-wf-transport-error': '' },
+        content.push(h('div', { key: 'transport-error', className: 'dsh-wft-empty', role: 'alert', 'data-wf-transport-error': '' },
           h('div', { className: 'dsh-wft-empty-art' }, h(AlertIcon, { size: 26 })),
           h('h3', null, t('state.transportTitle')),
           h('p', null, t('state.transportHint')),
@@ -862,9 +1144,9 @@ window.__ModuleLoader__.load({
           h('div', { className: 'dsh-wft-actions', style: { maxWidth: '190px', marginLeft: 'auto', marginRight: 'auto' } },
             h('button', { type: 'button', className: 'dsh-wft-btn', onClick: onRefresh, disabled: refreshing }, t('action.retry')))))
       } else if (snapshot !== null) {
-        if (message !== null) content.push(h(Notice, { kind: message.kind }, message.text))
+        if (message !== null) content.push(h(Notice, { key: 'notice-message', kind: message.kind }, message.text))
         if (snapshot.status === 'missing') {
-          content.push(h('div', { className: 'dsh-wft-empty', role: 'status', 'data-wf-missing': '' },
+          content.push(h('div', { key: 'missing', className: 'dsh-wft-empty', role: 'status', 'data-wf-missing': '' },
             h('div', { className: 'dsh-wft-empty-art' }, h(WorkflowIcon, { size: 27 })),
             h('h3', null, t('state.missingTitle')),
             h('p', null, t('state.missingBodyPrefix'), h('code', null, snapshot.workflowFile), t('state.missingBodySuffix')),
@@ -875,7 +1157,7 @@ window.__ModuleLoader__.load({
                 onClick: onCopyTemplate, 'data-wf-copy-template': '',
               }, h(CopyIcon), t('state.copyTemplate')))))
         } else if (snapshot.status === 'error' || snapshot.state === null) {
-          content.push(h('div', { className: 'dsh-wft-empty', role: 'alert', 'data-wf-error': '' },
+          content.push(h('div', { key: 'error', className: 'dsh-wft-empty', role: 'alert', 'data-wf-error': '' },
             h('div', { className: 'dsh-wft-empty-art' }, h(AlertIcon, { size: 27 })),
             h('h3', null, t('state.errorTitle')),
             h('p', null, t('state.errorHint')),
@@ -885,40 +1167,50 @@ window.__ModuleLoader__.load({
               h('button', { type: 'button', className: 'dsh-wft-btn', onClick: onRefresh, disabled: refreshing }, t('action.retry')))))
         } else {
           if (snapshot.status === 'fallback') {
-            content.push(h(Notice, { kind: 'warn' },
+            content.push(h(Notice, { key: 'notice-fallback', kind: 'warn' },
               t('state.readOnlyBody'),
               h('span', { className: 'dsh-wft-alert-detail' }, snapshot.error?.message ?? '')))
           }
           const { state } = snapshot
           const percent = state.counts.total === 0 ? 0 : Math.round((state.counts.done / state.counts.total) * 100)
-          content.push(h('div', { className: 'dsh-wft-meter' },
+          content.push(h('div', { key: 'meter', className: 'dsh-wft-meter' },
             h('div', { className: 'dsh-wft-meter-head' },
               h('span', null, t('summary.doneLabel')),
               h('strong', null, `${state.counts.done} / ${state.counts.total}`)),
             h('div', { className: 'dsh-wft-meter-track', role: 'progressbar', 'aria-label': t('summary.doneLabel'), 'aria-valuemin': 0, 'aria-valuemax': state.counts.total, 'aria-valuenow': state.counts.done },
               h('div', { className: 'dsh-wft-meter-fill', style: { width: `${percent}%` } }))))
-          content.push(h(Stepper, { t, state }))
-          content.push(h(CurrentStage, {
-            t, snapshot, copied, advancing, refreshing, onCopy, onAdvance,
+          content.push(state.version === 2 && Array.isArray(state.blocks)
+            ? h(BlockStepper, { key: 'steps', t, state, onRollback, canRollback: snapshot.status === 'ready' && !busy && !refreshing })
+            : h(Stepper, { key: 'steps', t, state, onRollback, canRollback: snapshot.status === 'ready' && !busy && !refreshing }))
+          content.push(h(BranchSwitcher, {
+            key: 'branches', t, activeStages, selectedId: selectedActiveId, onSelect: onSelectBranch,
           }))
-          content.push(h(Notes, { t, notes: state.notes }))
-          content.push(h('div', { className: 'dsh-wft-footer' }, h(ShieldIcon), h('span', null, t('footer'))))
+          content.push(h(CurrentStage, {
+            key: 'current', t, snapshot, active: selectedActive, prompt: selectedPrompt,
+            copied, advancing, rollingBack, refreshing, onCopy, onAdvance,
+          }))
+          content.push(h(Notes, { key: 'notes', t, notes: state.notes }))
+          content.push(h('div', { key: 'footer', className: 'dsh-wft-footer' }, h(ShieldIcon), h('span', null, t('footer'))))
         }
       }
 
       return h('div', {
         className: 'dsh-wft-root', 'data-wf-root': '', 'data-wf-status': status,
-        'aria-busy': loading || refreshing || advancing ? 'true' : undefined,
+        'aria-busy': loading || refreshing || busy ? 'true' : undefined,
       },
       h('style', null, styles),
-      h(Header, { t, snapshot, refreshing: refreshing || loading || advancing, onRefresh }),
+      h(Header, { t, snapshot, refreshing: refreshing || loading || busy, onRefresh }),
       h(PathRow, { t, snapshot }),
       ...content)
     }
 
     return {
       inject: ['slots', 'locale', 'sidebarRightTabs', 'connection'],
-      _internals: { advanceActionKey, transitionNotice, isCompleteState, STARTER_TEMPLATE, messages: { zh, en } },
+      _internals: {
+        advanceActionKey, transitionNotice, rollbackNotice, isCompleteState, resolveActiveStages, promptForStage,
+        components: { Stepper, BlockStepper, BranchSwitcher, CurrentStage },
+        STARTER_TEMPLATE, messages: { zh, en },
+      },
       apply(ctx) {
         const t = ctx.locale.bind(NS)
         const BoundPanel = props => h(WorkflowPanel, { ...props, connection: ctx.connection })

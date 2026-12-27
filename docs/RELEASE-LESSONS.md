@@ -21,7 +21,7 @@ push v* 标签
      1. checkout，安装 Node.js 24 和固定版本 npm 12.2.3
      2. 校验标签等于 v<package.json version>
      3. 写入/校正 repository、homepage、bugs 元数据
-     4. 运行 39 项测试
+     4. 运行 65 项测试
      5. 构建 tgz、SHA-256、latest.json、便携 zip
      6. 校验构建产物与校验和
      7. 查询 npm 是否已有该版本
@@ -328,7 +328,7 @@ npm notice Your package is being processed and may take a few minutes to become 
 - [ ] `git status` 干净，分支为 `main`。
 - [ ] 已阅读本次相关改动；README 仍仅包含功能/安装/使用/限制内容。
 - [ ] 已更新文档中当前版本、artifact 名和示例（如果文档硬编码了版本）。
-- [ ] `npm test` 通过（当前 39 项）；需要时运行 `pnpm run release` 本地构建。
+- [ ] `npm test` 通过（当前 65 项）；需要时运行 `pnpm run release` 本地构建。
 - [ ] 确认 npm 包页面的 Trusted Publisher 条目仍存在：`rlanli`、`dsh-workflow-tracker`、`release.yml`、环境为空、允许 `npm publish`。
 - [ ] 确认 GitHub Actions secrets 中没有 `NPM_TOKEN`，本次走纯 OIDC。
 - [ ] 当前 npm 账号可以完成 2FA，并且本机可用相应的安全密钥/通行密钥（不要只依赖远程桌面会话）。

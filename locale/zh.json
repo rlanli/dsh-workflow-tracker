@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "工作流进度",
-    "description": "在 DSH 内跟踪项目 WORKFLOW.md 的流程进度。打开一个会话，展开右侧栏，点 + 后选择 Workflow。面板按 YAML frontmatter 点亮已完成、高亮进行中、灰显未开始阶段，预览当前阶段的自包含 Markdown 任务提示词，并可一键复制给其它 AI 助手。外部完成后，点“标记完成并进入下一阶段”，插件只更新 WORKFLOW.md 中相关阶段的 status。插件不调用外部 AI，也不向别处发送项目数据。默认读取会话项目根目录的 WORKFLOW.md；可在本插件配置的 workflowFile 中指定其它项目相对路径。frontmatter 损坏时会以只读方式回退到正文的 workflow-stage HTML 标记。"
+    "description": "在 DSH 内跟踪项目 WORKFLOW.md 的流程进度。打开一个会话，展开右侧栏，点 + 后选择 Workflow。面板按 YAML frontmatter 点亮已完成、高亮进行中、灰显未开始阶段，预览当前阶段的自包含 Markdown 任务提示词，并可一键复制给其它 AI 助手。version 2 支持并行分支组：每个分支内部顺序推进，分支之间互不依赖，可同时进行，全部分支完成后才继续后续阶段。已完成的阶段可以回撤，并同步回退依赖它的步骤。外部完成后，点“标记完成并进入下一阶段”，插件只更新 WORKFLOW.md 中相关阶段的 status。插件不调用外部 AI，也不向别处发送项目数据。默认读取会话项目根目录的 WORKFLOW.md；可在本插件配置的 workflowFile 中指定其它项目相对路径。frontmatter 损坏时会以只读方式回退到正文的 workflow-stage HTML 标记。"
   }
 }
