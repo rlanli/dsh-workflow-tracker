@@ -10,19 +10,19 @@
 
 | 文件 | 用途 |
 |---|---|
-| `dsh-workflow-tracker-0.2.2-portable.zip` | 复制到另一台 Windows 电脑的便携包：解压后有 `.tgz`、安装脚本、校验和 README。 |
-| `dsh-workflow-tracker-0.2.2.tgz` | 自包含 npm 包；可离线安装，也是提交给 npm registry 的同一份归档。 |
+| `dsh-workflow-tracker-0.2.3-portable.zip` | 复制到另一台 Windows 电脑的便携包：解压后有 `.tgz`、安装脚本、校验和 README。 |
+| `dsh-workflow-tracker-0.2.3.tgz` | 自包含 npm 包；可离线安装，也是提交给 npm registry 的同一份归档。 |
 | `*.sha256` | 对应归档的 SHA-256。 |
 | `latest.json`、`portable/release.json` | 机器可读的发布信息：包名、版本、tgz 文件名、哈希、字节数、DSH 兼容范围。 |
 | `install-workflow.ps1` | Windows 一键安装/更新脚本，位于仓库 `scripts/` 与便携包内。 |
 
-当前包名 `dsh-workflow-tracker`、版本 `0.2.2`、`engines.dsh: ^0.4.0-alpha.2`。清单不含 `private`，`publishConfig.access` 设为 `public`。归档只包含运行所需文件、文档、示例和便携安装脚本；维护用发布脚本在源码仓库的 `scripts/`，`test/`、`dist/`、`.git/`、`.github/` 不入 npm 包。`vendor/yaml` 的 ISC LICENSE 已随包附带，`yaml` 自身无运行时依赖。
+当前包名 `dsh-workflow-tracker`、版本 `0.2.3`、`engines.dsh: ^0.3.0-rc.5 || ^0.4.0-alpha.2`。清单不含 `private`，`publishConfig.access` 设为 `public`。归档只包含运行所需文件、文档、示例和便携安装脚本；维护用发布脚本在源码仓库的 `scripts/`，`test/`、`dist/`、`.git/`、`.github/` 不入 npm 包。`vendor/yaml` 的 ISC LICENSE 已随包附带，`yaml` 自身无运行时依赖。
 
 `dist/` 被 `.gitignore` 排除，它是本地便利产物；正式发行由 Release 工作流从标签对应的源码重新构建，并以 GitHub Release 附件里的 `latest.json`/`*.sha256` 为准。
 
 ## 2. 最快迁移到另一台电脑（无需 npm 或 GitHub）
 
-1. 复制 `dsh-workflow-tracker-0.2.2-portable.zip` 到另一台电脑并解压。
+1. 复制 `dsh-workflow-tracker-0.2.3-portable.zip` 到另一台电脑并解压。
 2. 打开 PowerShell，进入解压目录，执行：
 
    ```powershell
@@ -43,14 +43,14 @@ powershell -ExecutionPolicy Bypass -File .\install-workflow.ps1 -Profile web `
 不用一键脚本时，所有平台可执行：
 
 ```text
-dsh plugin --profile web add "file:E:/path/to/dsh-workflow-tracker-0.2.2.tgz"
+dsh plugin --profile web add "file:E:/path/to/dsh-workflow-tracker-0.2.3.tgz"
 ```
 
 卸载/换版前可先备份 profile 目录。离线包校验（PowerShell）：
 
 ```powershell
-(Get-FileHash .\dsh-workflow-tracker-0.2.2.tgz -Algorithm SHA256).Hash.ToLower()
-Get-Content .\dsh-workflow-tracker-0.2.2.tgz.sha256
+(Get-FileHash .\dsh-workflow-tracker-0.2.3.tgz -Algorithm SHA256).Hash.ToLower()
+Get-Content .\dsh-workflow-tracker-0.2.3.tgz.sha256
 ```
 
 ## 3. 自动发布：推送 GitHub 标签 → npm + GitHub Release（推荐）
@@ -75,7 +75,7 @@ Get-Content .\dsh-workflow-tracker-0.2.2.tgz.sha256
    git remote add origin https://github.com/<OWNER>/dsh-workflow-tracker.git
    ```
 
-   已有 `origin` 时用 `git remote set-url origin ...`。这份交付中的本地 `v0.2.2` 标签已指向包含工作流的最终提交；若你重建了提交或标签，请重新核对。
+   已有 `origin` 时用 `git remote set-url origin ...`。这份交付中的本地 `v0.2.3` 标签已指向包含工作流的最终提交；若你重建了提交或标签，请重新核对。
 
    **仓库元数据与 OIDC 匹配。** npm OIDC 要求 `repository.url` 与 GitHub 仓库精确匹配。本仓库清单已将 `repository.url`、`homepage`、`bugs` 指向 `https://github.com/rlanli/dsh-workflow-tracker`，格式不带 `git+` 前缀或 `.git` 后缀。Release 工作流仍会在 runner 中按 `GITHUB_REPOSITORY` 校验并规范化为当前仓库；这样即使项目被 fork 或改名，发布到相应仓库时也能匹配。若你更改了仓库归属，请同步这些字段并重新运行 `pnpm run release`。
 
@@ -94,9 +94,9 @@ Get-Content .\dsh-workflow-tracker-0.2.2.tgz.sha256
    ```
 
    在 GitHub **Actions → Release** 查看进度。成功后会：
-   - 把 `dsh-workflow-tracker@0.2.2` 发布到公共 npm registry（默认 `latest` 标签）；
+   - 把 `dsh-workflow-tracker@0.2.3` 发布到公共 npm registry（默认 `latest` 标签）；
    - 校验 npm 上版本的 `dist.integrity` 与本地产物一致；
-   - 创建 `v0.2.2` GitHub Release，并附上顶层 `.tgz`、`.tgz.sha256`、便携 zip、zip 的 `.sha256` 和 `latest.json`。
+   - 创建 `v0.2.3` GitHub Release，并附上顶层 `.tgz`、`.tgz.sha256`、便携 zip、zip 的 `.sha256` 和 `latest.json`。
 
    新包第一次发布时，npm 可能先显示 `0.0.0-stage` 处理占位，目标版本要过几分钟才可查询（npm 会提示 “Your package is being processed”）。工作流的 `Verify npm publication` 步骤现在会等待最长约 8 分钟，并以目标版本实际出现且 `dist.integrity` 一致为准。不要把占位版本当成正式发行版。
 
@@ -108,7 +108,7 @@ Get-Content .\dsh-workflow-tracker-0.2.2.tgz.sha256
    - Environment name：留空（工作流没有配置 GitHub environment）；
    - Allowed actions：勾选允许直接 **`npm publish`**，不要只选 stage 发布；不要勾选 dist-tag 权限。
 
-   保存后立即删除 GitHub 的 `NPM_TOKEN` Secret。受 npm 的 48 小时限制，新建的 Trusted Publisher 配置必须在大约 2 天内完成第一次成功发布，否则会过期；过期后删除旧配置重新添加。确认 OIDC 真正生效的方法不是重跑已经发布过的 `v0.2.2`（工作流会跳过已存在版本），而是**删除 Token 后，用下一节流程发布一个新补丁版本**：没有 Token 还能成功发布就证明 OIDC 已生效。之后可在 npm 的 **Settings → Publishing access** 选择 “Require two-factor authentication and disallow tokens”。
+   保存后立即删除 GitHub 的 `NPM_TOKEN` Secret。受 npm 的 48 小时限制，新建的 Trusted Publisher 配置必须在大约 2 天内完成第一次成功发布，否则会过期；过期后删除旧配置重新添加。确认 OIDC 真正生效的方法不是重跑已经发布过的 `v0.2.3`（工作流会跳过已存在版本），而是**删除 Token 后，用下一节流程发布一个新补丁版本**：没有 Token 还能成功发布就证明 OIDC 已生效。之后可在 npm 的 **Settings → Publishing access** 选择 “Require two-factor authentication and disallow tokens”。
 
 工作流的 `id-token: write` 只授予发布 job；`release.yml` 中固定使用 npm CLI `12.2.3`（npm 官方要求可信发布至少 11.5.1、Node 至少 22.14），并使用 GitHub 托管 runner。`npm publish` 不带 `--provenance`：按 npm 文档，公开仓库和公开包的 provenance 会由 OIDC 自动生成，私有仓库不会生成。
 
@@ -120,14 +120,14 @@ Get-Content .\dsh-workflow-tracker-0.2.2.tgz.sha256
 cd E:\Work\ds_work\dsh-workflow-tracker
 pnpm run release:patch
 git add -A
-git commit -m "release: v0.2.3"
-git tag -a v0.2.3 -m "dsh-workflow-tracker v0.2.3"
+git commit -m "release: v0.2.4"
+git tag -a v0.2.4 -m "dsh-workflow-tracker v0.2.4"
 git push origin main --follow-tags
 ```
 
-`release:patch` 会先运行全部测试、把 `0.2.2` 增至 `0.2.3`，并在本地重新生成 `dist/`。推送后 Release 工作流会再次测试和构建，然后发布 **`dsh-workflow-tracker@0.2.3`** 并创建 `v0.2.3` Release。`release:minor`、`release:major` 同理。标签必须严格等于 `v<package.json version>`，否则第一个发布检查就会失败。也可以在 GitHub 网页上对相应提交创建并发布新标签，同样会触发工作流。
+`release:patch` 会先运行全部测试、把 `0.2.3` 增至 `0.2.4`，并在本地重新生成 `dist/`。推送后 Release 工作流会再次测试和构建，然后发布 **`dsh-workflow-tracker@0.2.4`** 并创建 `v0.2.4` Release。`release:minor`、`release:major` 同理。标签必须严格等于 `v<package.json version>`，否则第一个发布检查就会失败。也可以在 GitHub 网页上对相应提交创建并发布新标签，同样会触发工作流。
 
-npm 默认把新版本发布到 `latest`。工作流不自动发布预发布标签（`v0.2.3-beta.1` 这类版本需要另行配置 npm dist-tag）；当前包只使用稳定的 `x.y.z`。
+npm 默认把新版本发布到 `latest`。工作流不自动发布预发布标签（`v0.2.4-beta.1` 这类版本需要另行配置 npm dist-tag）；当前包只使用稳定的 `x.y.z`。
 
 ### 3.3 重跑和失败处理
 
@@ -152,7 +152,7 @@ dsh plugin --profile web add dsh-workflow-tracker
 dsh plugin --profile web add dsh-workflow-tracker@latest
 ```
 
-Windows 也可运行 `install-workflow.ps1 -Profile web -FromRegistry`；然后重新加载或重启 DSH。固定版本用 `dsh-workflow-tracker@0.2.2`，回滚时指定仍存在于 npm 的旧版本。`release.yml` 创建的 GitHub Release 也提供同一版本的便携 zip，适合无法访问 npm 的电脑。两条渠道都以版本为界，不会后台静默改写其它机器，也不会修改各项目的 `WORKFLOW.md`。
+Windows 也可运行 `install-workflow.ps1 -Profile web -FromRegistry`；然后重新加载或重启 DSH。固定版本用 `dsh-workflow-tracker@0.2.3`，回滚时指定仍存在于 npm 的旧版本。`release.yml` 创建的 GitHub Release 也提供同一版本的便携 zip，适合无法访问 npm 的电脑。两条渠道都以版本为界，不会后台静默改写其它机器，也不会修改各项目的 `WORKFLOW.md`。
 
 ## 5. 手动发布与回滚
 
@@ -178,5 +178,5 @@ npm publish --access public
 ## 6. 验证范围
 
 - 自动化测试共 **39 项全部通过**，包括对工作流触发/权限、标签与版本一致性、仓库元数据规范化、OIDC 发布步骤、npm 版本完整性检查及产物校验的测试；`scripts/release.mjs` 也使用同一测试入口。
-- 运行 `node scripts/check-release.mjs --tag v0.2.2 --artifacts` 可核对当前 `dist/latest.json`、对应 `.tgz` 和便携 zip 的校验值。在首次发布之前，对 npm 的版本查询返回 404 属正常；发布后应返回该版本，且 `dist.integrity` 应与 `dist/dsh-workflow-tracker-0.2.2.tgz` 的 SHA-512 完整性值一致。
+- 运行 `node scripts/check-release.mjs --tag v0.2.3 --artifacts` 可核对当前 `dist/latest.json`、对应 `.tgz` 和便携 zip 的校验值。在首次发布之前，对 npm 的版本查询返回 404 属正常；发布后应返回该版本，且 `dist.integrity` 应与 `dist/dsh-workflow-tracker-0.2.3.tgz` 的 SHA-512 完整性值一致。
 - GitHub Actions 的实际运行、npm 首次发布、provenance 生成以及 Trusted Publisher 绑定都必须在线完成，本地测试不能替代。首次发布按第 3.1 节准备凭证；发布成功后按第 3.1 节切换 OIDC，再用下一个补丁版本验证。

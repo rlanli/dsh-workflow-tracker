@@ -47,6 +47,6 @@ npm test
 
 `pnpm run release` 会运行测试并在 `dist/` 生成 `.tgz`、SHA-256、`latest.json` 与便携 zip（Windows 使用系统 `tar.exe`，Linux/macOS 使用 `zip` 命令）。`pnpm run release:patch`（或 `:minor`、`:major`）先递增版本再打包。
 
-推送 `v*` 标签会触发 npm 自动发布和 GitHub Release。完整的发布、OIDC 配置、多机更新与回滚步骤见 [DISTRIBUTION.md](DISTRIBUTION.md)；DSH 升级适配记录见 [UPGRADE-0.4.md](UPGRADE-0.4.md)。
+推送 `v*` 标签会触发 npm 自动发布和 GitHub Release。完整的发布、OIDC 配置、多机更新与回滚步骤见 [DISTRIBUTION.md](DISTRIBUTION.md)；DSH 升级适配记录见 [UPGRADE-0.4.md](UPGRADE-0.4.md)，当前双版本兼容性及复核方法见 [COMPATIBILITY.md](COMPATIBILITY.md)。
 
 首次发布时的真实故障、误判过程、解决方案和下次检查清单见 [RELEASE-LESSONS.md](RELEASE-LESSONS.md)。

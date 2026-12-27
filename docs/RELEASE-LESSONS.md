@@ -1,7 +1,9 @@
 # 发布流程复盘与下次检查清单
 
-整理日期：2026-12-27（Asia/Shanghai）。  
-本次涉及版本：`v0.2.0`、`v0.2.1`、`v0.2.2`，均在 2026-12-26 完成发布或整理。  
+整理日期：2026-12-27（Asia/Shanghai）。
+
+本次涉及版本：`v0.2.0`、`v0.2.1`、`v0.2.2`（2026-12-26），以及后续兼容性维护 `v0.2.3`（2026-12-27）。
+
 本文记录真实遇到的问题、根因和处理方式；操作步骤的当前版本见 [DISTRIBUTION.md](DISTRIBUTION.md)，开发与测试说明见 [DEVELOPMENT.md](DEVELOPMENT.md)。
 
 ## 1. 最终可行的流程
@@ -46,8 +48,9 @@ push v* 标签
 | `0.2.0` | 首次引导：带 Bypass 2FA 的 Granular Access Token | 已发布；`latest` 曾指向它 | 没有 provenance；npm 异步处理约 4 分钟，导致后续校验环节失败，重跑后成功 |
 | `0.2.1` | 纯 OIDC | 已发布，`provenance=true` | 首次配置 Trusted Publisher 时多次 `ENEEDAUTH`；保存连接并完成本机 2FA 后成功 |
 | `0.2.2` | 纯 OIDC | 已发布，`provenance=true` | 清理插件概述，自动发布一次成功 |
+| `0.2.3` | 纯 OIDC | 已发布，`provenance=true` | 放宽 `engines.dsh`，同时支持 DSH `0.3.0-rc.5` 与 `0.4.0-alpha.2` |
 
-截至本文整理时，npm `latest` 为 `0.2.2`，npm 版本列表里仍有 npm 自动创建的 `0.0.0-stage` 占位版本；它不是正式版本，`latest` 已正确指向 `0.2.2`。GitHub Release 的最新版本为 `v0.2.2`，附件数 5。
+截至本文整理时，npm `latest` 为 `0.2.3`，npm 版本列表里仍有 npm 自动创建的 `0.0.0-stage` 占位版本；它不是正式版本，`latest` 已正确指向 `0.2.3`。GitHub Release 的最新版本为 `v0.2.3`，附件数 5。
 
 GitHub Release 附件：
 
@@ -337,11 +340,11 @@ npm notice Your package is being processed and may take a few minutes to become 
 cd E:\Work\ds_work\dsh-workflow-tracker
 pnpm run release:patch
 git add -A
-git commit -m "release: v0.2.3"
-git tag -a v0.2.3 -m "dsh-workflow-tracker v0.2.3"
+git commit -m "release: v0.2.4"
+git tag -a v0.2.4 -m "dsh-workflow-tracker v0.2.4"
 git push origin main
 # 等 main 的 CI 通过后再推标签
-git push origin v0.2.3
+git push origin v0.2.4
 ```
 
 发布后：
@@ -372,7 +375,7 @@ pnpm run release:patch
 
 # 查看 npm 版本、时间、完整性
 npm view dsh-workflow-tracker version dist-tags --json
-npm view dsh-workflow-tracker@0.2.2 dist.integrity dist.attestations --json
+npm view dsh-workflow-tracker@0.2.3 dist.integrity dist.attestations --json
 
 # 重跑失败的工作流（需已认证的 GitHub CLI）
 gh run list --limit 5

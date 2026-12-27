@@ -10,7 +10,7 @@
 
 ## 安装与打开
 
-兼容 DSH `^0.4.0-alpha.2`。在 DSH 的插件管理器中安装 `dsh-workflow-tracker`，或在终端执行（profile 名以你的 DSH 环境为准）：
+兼容 DSH `0.3.0-rc.5`（当前 latest）和 `0.4.0-alpha.2`（`engines.dsh: ^0.3.0-rc.5 || ^0.4.0-alpha.2`）。在 DSH 的插件管理器中安装 `dsh-workflow-tracker`，或在终端执行（profile 名以你的 DSH 环境为准）：
 
 ```powershell
 dsh plugin --profile web add dsh-workflow-tracker

@@ -2,7 +2,7 @@
 
 日期：2026-12-26（Asia/Shanghai）  
 首次验收运行版本：DeepSeek Harness `0.3.0-rc.4`，Windows Desktop 窗口，当前会话项目目录 `E:\Work\ds_work`。  
-2026-12-26 DSH 更新后的复验见 [DSH 0.4.0-alpha.2 兼容性修复](UPGRADE-0.4.md)：插件 `0.1.1` 的兼容范围已更新为 `^0.4.0-alpha.2`，并在新 GUI 中恢复加载。
+2026-12-26 DSH 更新后的复验见 [DSH 0.4.0-alpha.2 兼容性修复](UPGRADE-0.4.md)：插件 `0.1.1` 的兼容范围已更新为 `^0.4.0-alpha.2`，并在新 GUI 中恢复加载。2026-12-27 的后续版本 `0.2.3` 又将范围放宽为 `^0.3.0-rc.5 || ^0.4.0-alpha.2`，见 [DSH 版本兼容性](COMPATIBILITY.md)。
 被测文件：项目根目录 `WORKFLOW.md`（与 [三阶段初始样例](../examples/three-stage-project/WORKFLOW.md) 相同起点）。  
 说明：当前运行的 GUI 使用 `desktop` profile；`web` profile 已按要求用 `dsh plugin --profile web add "link:..."` 安装并单独做了启动冒烟验证。为在现有 GUI 中实际看到界面，同一份包也安装进了当前 `desktop` profile。
 

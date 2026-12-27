@@ -75,6 +75,7 @@ test('npm manifest is public, testable, and publishes under the expected package
   assert.equal(packageJson.name, 'dsh-workflow-tracker')
   assert.equal(packageJson.private, undefined)
   assert.deepEqual(packageJson.publishConfig, { access: 'public' })
+  assert.equal(packageJson.engines.dsh, '^0.3.0-rc.5 || ^0.4.0-alpha.2')
   assert.match(packageJson.scripts.test, /test\/automation\.test\.mjs/)
 })
 
