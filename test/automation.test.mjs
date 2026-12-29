@@ -20,6 +20,7 @@ import {
   checkPublishedVersion,
   encodePackageName,
 } from '../scripts/npm-version-state.mjs'
+import { packCommand } from '../scripts/release-pack.mjs'
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const readWorkflow = (name) => YAML.parse(readFileSync(path.join(repoRoot, '.github', 'workflows', name), 'utf8'))
@@ -77,6 +78,32 @@ test('npm manifest is public, testable, and publishes under the expected package
   assert.deepEqual(packageJson.publishConfig, { access: 'public' })
   assert.equal(packageJson.engines.dsh, '^0.3.0-rc.5 || ^0.4.0-alpha.2')
   assert.match(packageJson.scripts.test, /test\/automation\.test\.mjs/)
+})
+
+test('release pack runs JS package-manager entries with Node and native executables directly', () => {
+  const nodeExecPath = 'C:\\Program Files\\nodejs\\node.exe'
+  const options = { platform: 'win32', nodeExecPath, destination: 'dist' }
+  const args = ['pack', '--pack-destination', 'dist']
+  assert.deepEqual(
+    packCommand('C:\\Users\\Admin\\AppData\\Roaming\\npm\\node_modules\\pnpm\\pnpm.exe', options),
+    { command: 'C:\\Users\\Admin\\AppData\\Roaming\\npm\\node_modules\\pnpm\\pnpm.exe', args },
+  )
+  assert.deepEqual(
+    packCommand('C:\\Users\\Admin\\AppData\\Roaming\\npm\\node_modules\\pnpm\\bin\\pnpm.cjs', options),
+    { command: nodeExecPath, args: ['C:\\Users\\Admin\\AppData\\Roaming\\npm\\node_modules\\pnpm\\bin\\pnpm.cjs', ...args] },
+  )
+  assert.deepEqual(
+    packCommand('C:\\Program Files\\nodejs\\node_modules\\npm\\bin\\npm-cli.js', options),
+    { command: nodeExecPath, args: ['C:\\Program Files\\nodejs\\node_modules\\npm\\bin\\npm-cli.js', ...args] },
+  )
+  assert.deepEqual(
+    packCommand('', options),
+    { command: 'pnpm.cmd', args },
+  )
+  assert.deepEqual(
+    packCommand(undefined, { platform: 'linux', destination: 'out' }),
+    { command: 'pnpm', args: ['pack', '--pack-destination', 'out'] },
+  )
 })
 
 test('plugin overview and localized descriptions stay focused on plugin functionality', () => {

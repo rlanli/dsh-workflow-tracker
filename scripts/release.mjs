@@ -12,6 +12,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, wr
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { packCommand } from './release-pack.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const manifestPath = path.join(root, 'package.json')
@@ -74,9 +75,8 @@ mkdirSync(dist, { recursive: true })
 for (const file of [tarball, checksum, zip]) rmSync(file, { force: true })
 rmSync(portable, { recursive: true, force: true })
 
-const npmExecPath = process.env.npm_execpath
-if (npmExecPath) run([process.execPath, npmExecPath, 'pack', '--pack-destination', dist])
-else run([process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm', 'pack', '--pack-destination', dist])
+const pack = packCommand(process.env.npm_execpath, { destination: dist })
+run([pack.command, ...pack.args])
 if (!existsSync(tarball)) fail(`打包未生成预期文件 ${tarball}`)
 
 const digest = sha256(tarball)

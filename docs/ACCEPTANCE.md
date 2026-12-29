@@ -86,7 +86,7 @@ E:\workspace\dsh_work\dsh-workflow-tracker
 ```
 
 - 重装后 `plugin_manager` 返回 `application: applied`；实时 Client Slot 中 `dsh-workflow-tracker/workflow` 为 active。
-- 当前源码共 **88 项**自动化测试全部通过（`node --test test/workflow.test.mjs test/service.test.mjs test/client.test.mjs test/automation.test.mjs`，Node 24.22.3），覆盖：
+- 当前源码共 **89 项**自动化测试全部通过（`node --test test/workflow.test.mjs test/service.test.mjs test/client.test.mjs test/automation.test.mjs`，Node 24.22.3），覆盖：
   - 阶段正文 `### 执行清单` 解析、代码围栏隔离、version 1/2 与并行分支隔离；
   - 小步骤自由勾选/取消、新增/修改/删除/排序、缺失小节创建、CRLF/BOM 与无关说明文字保留、revision 并发保护；
   - 小步骤更新不改变阶段 `status`、不触发推进，完整提示词包含最新清单，简短提示词按第一条未勾选项生成并在全部勾选后提示等待用户确认；
@@ -108,3 +108,4 @@ E:\workspace\dsh_work\dsh-workflow-tracker
 - 独立审查补修（草稿保留/冲突、生成后 1 MiB 上限、可访问名称、稳定编辑 key、紧凑 H2 新增清单）由新增自动化测试覆盖；补修后重新启用本地链接返回 `application: applied`，实时 Client Slot 中 Workflow 标签仍为 active。补修项未再次进行人工页面点击。
 - 新增当前项目本地工作文件 `WORKFLOW.md`（version 2，共 9 个阶段，含三个并行分支、整合与验收）；解析结果为 `status: ready`、`warnings: []`、首个 active 为 `plan`。该文件已在 `.gitignore` 中登记（`git check-ignore -v WORKFLOW.md` 命中 `/WORKFLOW.md`），不会被 Git 跟踪。
 - 空状态复制模板已扩充为两个入口：详细三阶段模板和并行任务示例；两者均通过解析、无阶段说明缺失，模板内容包含完整目标/边界/产出/验收和小步骤清单。
+- 修复本地 `pnpm run release:minor` 在 pnpm 12 下的打包错误：`npm_execpath` 可能是原生 `pnpm.exe`，发布脚本不再固定用 Node 启动它；新增 `scripts/release-pack.mjs` 并验证 `pnpm run release` 可生成 0.4.0 的完整 `dist` 产物。
