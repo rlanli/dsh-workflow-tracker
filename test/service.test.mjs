@@ -318,7 +318,82 @@ test('rollbackStage persists a completed stage and its dependent stages and retu
   assert.equal(invalid.code, 'INVALID_REQUEST')
 })
 
-test('the Typert Remote descriptor exposes getState, advanceStage and rollbackStage', () => {
+test('setStageChecklist persists the checklist, refreshes both prompts, and leaves the stage status unchanged', async () => {
+  const source = SOURCE.replace(
+    '### 验收标准\n验收一\n',
+    '### 验收标准\n验收一\n\n### 执行清单\n- [ ] 第一项\n- [x] 第二项\n',
+  )
+  const { ctx, session, target } = await fixture(source)
+  const service = new WorkflowTrackerService(ctx)
+  const before = await service.getState(session.id)
+  assert.deepEqual(before.state.stages[0].checklist, [
+    { text: '第一项', checked: false },
+    { text: '第二项', checked: true },
+  ])
+  assert.match(before.prompt, /- \[x\] 第二项/)
+  assert.match(before.shortPrompt, /下一步小步骤：第一项/)
+  assert.deepEqual(before.shortPrompts, { one: before.shortPrompt })
+
+  const items = [
+    { text: '第一项', checked: false },
+    { text: '第二项', checked: false },
+    { text: '第三项', checked: true },
+  ]
+  const result = await service.setStageChecklist(session.id, 'one', items, before.revision)
+  assert.equal(result.ok, true)
+  assert.deepEqual(result.checklist, items)
+  assert.deepEqual(result.snapshot.state.stages[0].checklist, items)
+  assert.equal(result.snapshot.state.stages[0].status, 'active')
+  assert.equal(result.snapshot.state.activeStageId, 'one')
+  assert.match(result.snapshot.prompt, /- \[x\] 第三项/)
+  assert.match(result.snapshot.shortPrompt, /下一步小步骤：第一项/)
+  assert.equal(result.snapshot.revision, revisionOf(await readFile(target, 'utf8')))
+  assert.equal(
+    await readFile(target, 'utf8'),
+    source.replace('- [x] 第二项\n', '- [ ] 第二项\n- [x] 第三项\n'),
+  )
+
+  const allDone = await service.setStageChecklist(
+    session.id,
+    'one',
+    items.map(item => ({ ...item, checked: true })),
+    result.snapshot.revision,
+  )
+  assert.equal(allDone.ok, true)
+  assert.equal(allDone.snapshot.state.stages[0].status, 'active')
+  assert.match(allDone.snapshot.shortPrompt, /已全部勾选，等待用户/)
+
+  const persisted = await readFile(target, 'utf8')
+  const stale = await service.setStageChecklist(session.id, 'one', items, before.revision)
+  assert.equal(stale.ok, false)
+  assert.equal(stale.code, 'STALE_REVISION')
+  assert.equal(await readFile(target, 'utf8'), persisted)
+
+  const invalid = await service.setStageChecklist(session.id, 'one', null, allDone.snapshot.revision)
+  assert.equal(invalid.ok, false)
+  assert.equal(invalid.code, 'INVALID_REQUEST')
+  const unknown = await service.setStageChecklist(session.id, 'missing', items, allDone.snapshot.revision)
+  assert.equal(unknown.ok, false)
+  assert.equal(unknown.code, 'STAGE_NOT_FOUND')
+  assert.equal(await readFile(target, 'utf8'), persisted)
+})
+
+test('setStageChecklist refuses generated content over 1 MiB and leaves the file untouched', async () => {
+  const { ctx, session, target } = await fixture()
+  const service = new WorkflowTrackerService(ctx)
+  const before = await service.getState(session.id)
+  const items = Array.from({ length: 300 }, (_, index) => ({
+    text: `${index}-`.padEnd(3900, 'x'),
+    checked: false,
+  }))
+  const result = await service.setStageChecklist(session.id, 'one', items, before.revision)
+  assert.equal(result.ok, false)
+  assert.equal(result.code, 'WORKFLOW_TOO_LARGE')
+  assert.equal(await readFile(target, 'utf8'), SOURCE)
+  assert.equal(result.snapshot.status, 'ready')
+})
+
+test('the Typert Remote descriptor exposes getState, advanceStage, rollbackStage and setStageChecklist', () => {
   const descriptor = WorkflowTrackerService.prototype['@deepseek-ai/dsh-typert-protocol/remote-methods']
-  assert.deepEqual(descriptor.methods.map(method => method.method), ['getState', 'advanceStage', 'rollbackStage'])
+  assert.deepEqual(descriptor.methods.map(method => method.method), ['getState', 'advanceStage', 'rollbackStage', 'setStageChecklist'])
 })

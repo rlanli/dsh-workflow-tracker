@@ -3,12 +3,14 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import {
   advanceWorkflowText,
+  generateShortStagePrompt,
   generateStagePrompt,
   inspectWorkflowSource,
   parseBodyMarkerFallback,
   parseWorkflow,
   revisionOf,
   rollbackWorkflowText,
+  setStageChecklist,
   splitFrontmatter,
   WorkflowError,
 } from '../lib/workflow.js'
@@ -737,3 +739,288 @@ test('version 2 rollback preserves CRLF, BOM, comments and every other byte', ()
   assert.equal(statuses.get('D1'), 'pending')
   assert.equal(statuses.get('F'), 'pending')
 })
+
+const CHECKLIST_SOURCE = SOURCE.replace(
+  '### 验收标准\n- 架构图、边界与依赖方向清楚。\n',
+  '### 验收标准\n- 架构图、边界与依赖方向清楚。\n\n### 执行清单\n- [ ] 编写架构方案\n- [x] 用户审核架构方案\n- [ ] 落实代码骨架\n',
+)
+
+test('parses stage-local checklist sections, ignores fenced examples, and includes them in prompts', () => {
+  const source = CHECKLIST_SOURCE.replace(
+    '- [ ] 落实代码骨架\n',
+    '- [ ] 落实代码骨架\n\n```md\n- [ ] 代码围栏里的示例不是小步骤\n```\n\n说明文字保留。\n',
+  )
+  const state = parseWorkflow(source)
+  assert.deepEqual(state.stages[0].checklist, [
+    { text: '编写架构方案', checked: false },
+    { text: '用户审核架构方案', checked: true },
+    { text: '落实代码骨架', checked: false },
+  ])
+  assert.deepEqual(state.stages[1].checklist, [])
+  assert.deepEqual(state.counts, { total: 3, done: 0, active: 1, pending: 2 })
+  const full = generateStagePrompt(state)
+  assert.match(full, /## 当前阶段执行清单/)
+  assert.match(full, /- \[x\] 用户审核架构方案/)
+  assert.match(full, /不要修改 WORKFLOW\.md 的阶段状态/)
+  const short = generateShortStagePrompt(state)
+  assert.match(short, /^# 下一步：整体方案/)
+  assert.match(short, /下一步小步骤：编写架构方案/)
+  assert.match(short, /小步骤进度：1 \/ 3/)
+  assert.doesNotMatch(short, /输出系统总体架构与分层边界/)
+  assert.doesNotMatch(short, /dsh|DeepSeek Harness/i)
+})
+
+test('short prompt follows the earliest unchecked item, refreshes on edits, and never advances a stage', () => {
+  const state = parseWorkflow(CHECKLIST_SOURCE)
+  assert.match(generateShortStagePrompt(state), /下一步小步骤：编写架构方案/)
+
+  const firstDone = setStageChecklist(CHECKLIST_SOURCE, {
+    stageId: 'arch',
+    items: [{ text: '编写架构方案', checked: true }, { text: '用户审核架构方案', checked: true }, { text: '落实代码骨架', checked: false }],
+  })
+  assert.match(generateShortStagePrompt(firstDone.state), /下一步小步骤：落实代码骨架/)
+  assert.equal(firstDone.state.stages[0].status, 'active')
+
+  const uncheckedEarlier = setStageChecklist(firstDone.source, {
+    stageId: 'arch',
+    items: [{ text: '编写架构方案', checked: true }, { text: '用户审核架构方案', checked: false }, { text: '落实代码骨架', checked: false }],
+  })
+  assert.match(generateShortStagePrompt(uncheckedEarlier.state), /下一步小步骤：用户审核架构方案/)
+
+  const allDone = setStageChecklist(uncheckedEarlier.source, {
+    stageId: 'arch',
+    items: [{ text: '编写架构方案', checked: true }, { text: '用户审核架构方案', checked: true }, { text: '落实代码骨架', checked: true }],
+  })
+  assert.match(generateShortStagePrompt(allDone.state), /已全部勾选，等待用户/)
+  assert.equal(allDone.state.stages[0].status, 'active')
+  assert.doesNotThrow(() => advanceWorkflowText(allDone.source, { expectedStageId: 'arch' }))
+  assert.match(generateShortStagePrompt(parseWorkflow(SOURCE)), /尚未列出小步骤/)
+})
+
+test('setStageChecklist toggles only the checkbox marker and leaves status and other bytes untouched', () => {
+  const before = CHECKLIST_SOURCE
+  const state = parseWorkflow(before)
+  const items = state.stages[0].checklist.map((item, index) => index === 0 ? { ...item, checked: true } : item)
+  const result = setStageChecklist(before, {
+    stageId: 'arch',
+    items,
+    expectedRevision: revisionOf(before),
+  })
+  assert.equal(result.source, before.replace('- [ ] 编写架构方案', '- [x] 编写架构方案'))
+  assert.deepEqual(result.state.stages.map(stage => stage.status), ['active', 'pending', 'pending'])
+  assert.equal(splitFrontmatter(result.source).frontmatter, splitFrontmatter(before).frontmatter)
+  assert.equal(
+    splitFrontmatter(result.source).body,
+    splitFrontmatter(before).body.replace('- [ ] 编写架构方案', '- [x] 编写架构方案'),
+  )
+  assert.equal(result.edits.length, 1)
+  assert.equal(result.checklist[0].checked, true)
+  assert.match(result.source, /status: active   # 当前阶段/)
+})
+
+test('setStageChecklist edits, reorders, adds and removes items while preserving unrelated prose', () => {
+  const before = CHECKLIST_SOURCE.replace(
+    '### 执行清单\n- [ ] 编写架构方案\n- [x] 用户审核架构方案\n- [ ] 落实代码骨架\n',
+    '### 执行清单\n说明文字必须保留。\n- [ ] 编写架构方案\n\n- [x] 用户审核架构方案\n- [ ] 落实代码骨架\n尾注也必须保留。\n',
+  )
+  const items = [
+    { text: '独立实现', checked: false },
+    { text: '编写架构方案', checked: true },
+    { text: '登记版本变动', checked: false },
+    { text: '用户终验', checked: true },
+  ]
+  const edited = setStageChecklist(before, { stageId: 'arch', items })
+  assert.deepEqual(parseWorkflow(edited.source).stages[0].checklist, items)
+  assert.match(edited.source, /说明文字必须保留。/)
+  assert.match(edited.source, /尾注也必须保留。/)
+  assert.equal(splitFrontmatter(edited.source).frontmatter, splitFrontmatter(before).frontmatter)
+  assert.equal(edited.state.stages[0].status, 'active')
+
+  const shrunk = setStageChecklist(edited.source, {
+    stageId: 'arch',
+    items: [{ text: '登记版本变动', checked: false }],
+  })
+  assert.deepEqual(parseWorkflow(shrunk.source).stages[0].checklist, [{ text: '登记版本变动', checked: false }])
+  assert.match(shrunk.source, /说明文字必须保留。/)
+  assert.match(shrunk.source, /尾注也必须保留。/)
+  assert.equal(shrunk.state.stages[0].status, 'active')
+})
+
+test('setStageChecklist creates an execution section on a stage that has none, with CRLF and BOM preserved', () => {
+  const expected = SOURCE.replace(
+    '构建命令通过。\n',
+    '构建命令通过。\n\n### 执行清单\n- [ ] 实现接口\n- [x] 审核\n',
+  )
+  const items = [{ text: '实现接口', checked: false }, { text: '审核', checked: true }]
+  const result = setStageChecklist(SOURCE, { stageId: 'skeleton', items })
+  assert.equal(result.source, expected)
+  assert.deepEqual(parseWorkflow(result.source).stages.find(stage => stage.id === 'skeleton').checklist, items)
+  assert.deepEqual(parseWorkflow(result.source).stages.map(stage => stage.status), ['active', 'pending', 'pending'])
+
+  const crlf = `\uFEFF${SOURCE.replace(/\n/g, '\r\n')}`
+  const crlfResult = setStageChecklist(crlf, { stageId: 'arch', items: [{ text: '新步骤', checked: false }] })
+  assert.ok(crlfResult.source.startsWith('\uFEFF---\r\n'))
+  assert.equal(/(?<!\r)\n/.test(crlfResult.source), false)
+  assert.match(crlfResult.source, /### 执行清单\r\n- \[ \] 新步骤\r\n/)
+  assert.match(crlfResult.source, /status: active   # 当前阶段/)
+})
+
+test('checklist writes validate revision, target stage, item shape and missing stage sections', () => {
+  const state = parseWorkflow(CHECKLIST_SOURCE)
+  const items = state.stages[0].checklist
+  assert.throws(
+    () => setStageChecklist(CHECKLIST_SOURCE, { stageId: 'arch', items, expectedRevision: 'outdated' }),
+    error => error.code === 'STALE_REVISION',
+  )
+  assert.throws(
+    () => setStageChecklist(CHECKLIST_SOURCE, { stageId: 'missing', items }),
+    error => error.code === 'STAGE_NOT_FOUND',
+  )
+  assert.throws(
+    () => setStageChecklist(CHECKLIST_SOURCE, { stageId: 'arch', items: [{ text: '', checked: false }] }),
+    error => error.code === 'INVALID_CHECKLIST',
+  )
+  assert.throws(
+    () => setStageChecklist(CHECKLIST_SOURCE, { stageId: 'arch', items: [{ text: 'x', checked: 'yes' }] }),
+    error => error.code === 'INVALID_CHECKLIST',
+  )
+  assert.throws(
+    () => setStageChecklist(CHECKLIST_SOURCE, { stageId: 'arch', items: [{ text: 'a\nb', checked: false }] }),
+    error => error.code === 'INVALID_CHECKLIST',
+  )
+  assert.throws(
+    () => setStageChecklist(CHECKLIST_SOURCE, { stageId: 'arch' }),
+    error => error.code === 'INVALID_CHECKLIST',
+  )
+  const noSection = '---\nworkflow: x\nversion: 1\nproject: X\nnotes: []\nstages:\n  - id: a\n    title: A\n    status: active\n---\n\n# 没有阶段小节\n'
+  assert.throws(
+    () => setStageChecklist(noSection, { stageId: 'a', items: [{ text: 'x', checked: false }] }),
+    error => error.code === 'STAGE_SECTION_NOT_FOUND',
+  )
+  const noop = setStageChecklist(CHECKLIST_SOURCE, { stageId: 'arch', items: publicItems(items) })
+  assert.equal(noop.source, CHECKLIST_SOURCE)
+  assert.equal(noop.edits.length, 0)
+})
+
+test('version 2 checklists stay stage-local and short prompts identify the parallel branch', () => {
+  const source = v2Source({ A: 'done', B1: 'active', B2: 'active', B3: 'active' }).replace(
+    '## B1 — 烧录方案\n',
+    '## B1 — 烧录方案\n\n### 执行清单\n- [ ] 写烧录方案\n- [ ] 用户审核\n',
+  )
+  const state = parseWorkflow(source)
+  const b1 = state.stages.find(stage => stage.id === 'B1')
+  assert.deepEqual(b1.checklist, [
+    { text: '写烧录方案', checked: false },
+    { text: '用户审核', checked: false },
+  ])
+  const short = generateShortStagePrompt(state, { stageId: 'B1', workflowFile: 'docs/WORKFLOW.md' })
+  assert.match(short, /并行组「并行业务」分支「烧录分支」/)
+  assert.match(short, /下一步小步骤：写烧录方案/)
+  assert.match(short, /工作流文件：docs\/WORKFLOW\.md/)
+  const changed = setStageChecklist(source, {
+    stageId: 'B1',
+    items: [{ text: '写烧录方案', checked: true }, { text: '用户审核', checked: false }],
+  })
+  assert.deepEqual(changed.state.stages.map(stage => stage.status), state.stages.map(stage => stage.status))
+  assert.match(generateShortStagePrompt(changed.state, { stageId: 'B1' }), /下一步小步骤：用户审核/)
+  assert.equal(changed.state.stages.find(stage => stage.id === 'B2').checklist.length, 0)
+})
+
+test('body-marker fallback still exposes checklists read-only and refreshes short prompts', () => {
+  const broken = `---
+workflow: recovered
+version: [broken
+---
+
+<!-- workflow-stage {"id":"arch","title":"恢复阶段","status":"active","project":"恢复项目","notes":[]} -->
+
+## arch
+
+### 目标
+恢复目标。
+
+### 边界
+恢复边界。
+
+### 必须产出
+恢复产出。
+
+### 验收标准
+恢复验收。
+
+### 执行清单
+- [x] 已完成子步骤
+- [ ] 下一条子步骤
+`
+  const snapshot = inspectWorkflowSource(broken)
+  assert.equal(snapshot.status, 'fallback')
+  assert.deepEqual(snapshot.state.stages[0].checklist, [
+    { text: '已完成子步骤', checked: true },
+    { text: '下一条子步骤', checked: false },
+  ])
+  assert.match(snapshot.prompt, /- \[x\] 已完成子步骤/)
+  assert.match(snapshot.shortPrompt, /下一步小步骤：下一条子步骤/)
+  assert.throws(
+    () => setStageChecklist(broken, { stageId: 'arch', items: [{ text: '不能写入', checked: false }] }),
+    error => error.code === 'YAML_PARSE_ERROR',
+  )
+})
+
+test('setStageChecklist inserts items into an existing empty section, preserves its prose, and can clear them again', () => {
+  const before = SOURCE.replace(
+    '### 验收标准\n- 架构图、边界与依赖方向清楚。\n',
+    '### 验收标准\n- 架构图、边界与依赖方向清楚。\n\n### 执行清单\n说明文字保留。\n',
+  )
+  const items = [{ text: '新建项', checked: false }, { text: '已完成项', checked: true }]
+  const added = setStageChecklist(before, { stageId: 'arch', items })
+  assert.match(added.source, /### 执行清单\n- \[ \] 新建项\n- \[x\] 已完成项\n\n说明文字保留。/)
+  assert.deepEqual(parseWorkflow(added.source).stages[0].checklist, items)
+  assert.match(added.source, /说明文字保留。/)
+  const cleared = setStageChecklist(added.source, { stageId: 'arch', items: [] })
+  assert.deepEqual(parseWorkflow(cleared.source).stages[0].checklist, [])
+  assert.match(cleared.source, /### 执行清单\n\n说明文字保留。/)
+  assert.match(cleared.source, /status: active   # 当前阶段/)
+})
+
+test('setStageChecklist handles an empty stage H2 immediately followed by the next H2', () => {
+  const compact = `---
+workflow: compact
+version: 1
+project: Compact
+notes: []
+stages:
+  - id: a
+    title: A
+    status: active
+  - id: b
+    title: B
+    status: pending
+---
+
+## a
+## b
+`
+  const result = setStageChecklist(compact, { stageId: 'a', items: [{ text: '新建项', checked: false }] })
+  assert.equal(
+    result.source,
+    compact.replace('## a\n## b\n', '## a\n### 执行清单\n- [ ] 新建项\n## b\n'),
+  )
+  assert.deepEqual(parseWorkflow(result.source).stages.find(stage => stage.id === 'a').checklist, [
+    { text: '新建项', checked: false },
+  ])
+})
+
+test('setStageChecklist refuses an update whose generated file would exceed the 1 MiB limit', () => {
+  const oversized = Array.from({ length: 300 }, (_, index) => ({
+    text: `${index}-`.padEnd(3900, 'x'),
+    checked: false,
+  }))
+  assert.throws(
+    () => setStageChecklist(SOURCE, { stageId: 'arch', items: oversized }),
+    error => error.code === 'WORKFLOW_TOO_LARGE',
+  )
+})
+
+function publicItems(items) {
+  return items.map(item => ({ text: item.text, checked: item.checked }))
+}

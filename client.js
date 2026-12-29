@@ -13,7 +13,7 @@ window.__ModuleLoader__.load({
     const zh = {
       'tab.title': 'Workflow',
       'guide.title': 'Workflow',
-      'guide.description': '跟踪 WORKFLOW.md 阶段与并行分支，支持回撤已完成阶段，并复制给其它 AI 的独立任务提示词',
+      'guide.description': '跟踪 WORKFLOW.md 阶段与并行分支，展开维护小步骤清单，复制完整或简短提示词给其它 AI，并支持回撤已完成阶段',
       'head.eyebrow': '工作流进度',
       'action.refresh': '重新读取 WORKFLOW.md',
       'action.refreshShort': '重新读取',
@@ -24,7 +24,9 @@ window.__ModuleLoader__.load({
       'state.missingBodySuffix': '。插件会读取 YAML frontmatter 中的阶段，并在正文中查找对应说明。',
       'state.missingHint': '当前项目目录来自本会话的工作目录；不会读取其它项目的文件。',
       'state.copyTemplate': '复制三阶段模板',
+      'state.copyParallelTemplate': '复制并行任务示例',
       'state.templateCopied': '模板已复制。请粘贴到项目根目录的 WORKFLOW.md，保存后重新读取。',
+      'state.parallelTemplateCopied': '并行任务示例已复制。请粘贴到项目根目录的 WORKFLOW.md，保存后重新读取。',
       'state.templateCopyFailed': '复制模板失败，请重试；也可以检查浏览器剪贴板权限。',
       'state.errorTitle': 'WORKFLOW.md 暂时无法解析',
       'state.errorHint': '请按下面的诊断修复文件，然后重新读取。',
@@ -42,12 +44,18 @@ window.__ModuleLoader__.load({
       'summary.noActiveTitle': '当前没有进行中的阶段',
       'summary.noActiveBody': '请把下一个待开始阶段在 WORKFLOW.md 中的 status 改为 active，然后重新读取。',
       'summary.preview': '提示词预览',
+      'summary.shortPreview': '简短提示词预览',
       'summary.previewMeta': '自包含 Markdown',
+      'summary.promptMode': '提示词版本',
+      'summary.promptFull': '完整提示词',
+      'summary.promptShort': '简短提示词',
+      'summary.promptShortMeta': '只给下一步',
       'summary.incomplete': '当前阶段说明不完整，提示词已使用通用兜底：',
       'status.done': '已完成',
       'status.active': '进行中',
       'status.pending': '未开始',
       'action.copy': '复制当前阶段提示词',
+      'action.copyShort': '复制简短提示词',
       'action.copied': '已复制到剪贴板',
       'action.copyFailed': '复制失败，请选中上面的提示词后手动复制。',
       'action.advance': '标记完成并进入下一阶段',
@@ -56,7 +64,7 @@ window.__ModuleLoader__.load({
       'action.advancing': '正在写入 WORKFLOW.md…',
       'action.rollback': '回撤',
       'action.rollbackTitle': '回撤此阶段并回退依赖步骤',
-      'action.hint': '外部 AI 完成后，回到这里手动推进；插件不会调用外部 AI。外部工具改过 WORKFLOW.md 后，请先重新读取。',
+      'action.hint': '外部 AI 完成后，回到这里手动推进；展开阶段可维护小步骤，小步骤不会改变大步骤状态。外部工具改过 WORKFLOW.md 后，请先重新读取。',
       'notice.completed': '已完成：',
       'notice.next': ' → 当前阶段：',
       'notice.allDone': ' · 全部阶段已完成',
@@ -79,12 +87,30 @@ window.__ModuleLoader__.load({
       'field.outputs': '产出',
       'field.acceptance': '验收标准',
       'list.sep': '、',
+      'checklist.title': '小步骤',
+      'checklist.toggle': '展开或收起小步骤',
+      'checklist.hint': '小步骤只记录当前大步骤内的进展；可自由勾选，不会改变大步骤状态，大步骤仍需在面板中手动确认。',
+      'checklist.empty': '还没有小步骤。可以在面板中添加，或由外部 AI 在 WORKFLOW.md 当前阶段的 ### 执行清单 中填写。',
+      'checklist.edit': '编辑小步骤',
+      'checklist.add': '添加小步骤',
+      'checklist.save': '保存小步骤',
+      'checklist.cancel': '取消',
+      'checklist.remove': '删除',
+      'checklist.moveUp': '上移',
+      'checklist.moveDown': '下移',
+      'checklist.placeholder': '填写小步骤内容',
+      'checklist.saved': '小步骤已更新，提示词已同步：',
+      'checklist.failed': '更新小步骤失败：',
+      'checklist.saving': '正在保存小步骤…',
+      'checklist.readOnly': '只读模式下不能修改小步骤。',
+      'checklist.conflict': '当前阶段的小步骤已被外部更新。你的草稿仍保留但已过期；请取消编辑后重新载入最新清单。',
+      'checklist.toggleEditingHint': '正在编辑小步骤，请先保存或取消',
     }
 
     const en = {
       'tab.title': 'Workflow',
       'guide.title': 'Workflow',
-      'guide.description': 'Track WORKFLOW.md stages and parallel branches, roll back completed stages, and copy self-contained prompts for other AI assistants',
+      'guide.description': 'Track WORKFLOW.md stages and parallel branches, expand and edit substep checklists, copy full or short prompts for other AI assistants, and roll back completed stages',
       'head.eyebrow': 'Workflow progress',
       'action.refresh': 'Reload WORKFLOW.md',
       'action.refreshShort': 'Reload',
@@ -95,7 +121,9 @@ window.__ModuleLoader__.load({
       'state.missingBodySuffix': ' at the project root. The plugin reads stages from YAML frontmatter and their descriptions from the Markdown body.',
       'state.missingHint': 'The project directory comes from this session and never points at another project.',
       'state.copyTemplate': 'Copy three-stage template',
+      'state.copyParallelTemplate': 'Copy parallel-task example',
       'state.templateCopied': 'Template copied. Paste it into WORKFLOW.md at the project root, save it, then reload.',
+      'state.parallelTemplateCopied': 'Parallel-task example copied. Paste it into WORKFLOW.md at the project root, save it, then reload.',
       'state.templateCopyFailed': 'Could not copy the template. Try again, or check the browser clipboard permission.',
       'state.errorTitle': 'WORKFLOW.md could not be parsed',
       'state.errorHint': 'Fix the file using the diagnostic below, then reload.',
@@ -113,12 +141,18 @@ window.__ModuleLoader__.load({
       'summary.noActiveTitle': 'No active stage',
       'summary.noActiveBody': 'Set the next pending stage to active in WORKFLOW.md, then reload.',
       'summary.preview': 'Prompt preview',
+      'summary.shortPreview': 'Short prompt preview',
       'summary.previewMeta': 'Self-contained Markdown',
+      'summary.promptMode': 'Prompt version',
+      'summary.promptFull': 'Full prompt',
+      'summary.promptShort': 'Short prompt',
+      'summary.promptShortMeta': 'Next step only',
       'summary.incomplete': 'This stage description is incomplete; generic fallbacks are used for:',
       'status.done': 'Done',
       'status.active': 'In progress',
       'status.pending': 'Pending',
       'action.copy': 'Copy current-stage prompt',
+      'action.copyShort': 'Copy short prompt',
       'action.copied': 'Copied to clipboard',
       'action.copyFailed': 'Copy failed. Select the prompt above and copy it manually.',
       'action.advance': 'Mark done and continue',
@@ -127,7 +161,7 @@ window.__ModuleLoader__.load({
       'action.advancing': 'Writing WORKFLOW.md…',
       'action.rollback': 'Undo',
       'action.rollbackTitle': 'Roll back this stage and its dependent steps',
-      'action.hint': 'After an external AI finishes, return here to advance manually. This plugin never calls an external AI. If an external tool edits WORKFLOW.md, reload it first.',
+      'action.hint': 'After an external AI finishes, return here to advance manually. Expand a stage to maintain its substeps; checking substeps never changes the stage status. If an external tool edits WORKFLOW.md, reload it first.',
       'notice.completed': 'Completed: ',
       'notice.next': ' → Current stage: ',
       'notice.allDone': ' · Every stage is complete',
@@ -150,6 +184,24 @@ window.__ModuleLoader__.load({
       'field.outputs': 'outputs',
       'field.acceptance': 'acceptance criteria',
       'list.sep': ', ',
+      'checklist.title': 'Substeps',
+      'checklist.toggle': 'Expand or collapse substeps',
+      'checklist.hint': 'Substeps only record progress inside this stage. They can be checked freely and never change the stage status; confirm the stage manually in this panel.',
+      'checklist.empty': 'No substeps yet. Add them here, or have an external AI fill the current stage section ### 执行清单 in WORKFLOW.md.',
+      'checklist.edit': 'Edit substeps',
+      'checklist.add': 'Add substep',
+      'checklist.save': 'Save substeps',
+      'checklist.cancel': 'Cancel',
+      'checklist.remove': 'Remove',
+      'checklist.moveUp': 'Move up',
+      'checklist.moveDown': 'Move down',
+      'checklist.placeholder': 'Describe this substep',
+      'checklist.saved': 'Substeps updated; prompts refreshed: ',
+      'checklist.failed': 'Could not update substeps: ',
+      'checklist.saving': 'Saving substeps…',
+      'checklist.readOnly': 'Substeps cannot be edited in read-only mode.',
+      'checklist.conflict': 'The substeps for this stage changed externally. Your draft is still here but is out of date; cancel editing to reload the latest list.',
+      'checklist.toggleEditingHint': 'Finish or cancel editing substeps first',
     }
 
     const STARTER_TEMPLATE = [
@@ -158,8 +210,8 @@ window.__ModuleLoader__.load({
       'version: 1',
       'project: 新项目',
       'notes:',
-      '  - "所有设计文档放在 docs/ 下"',
-      '  - "实测通过前不登记版本"',
+      '  - "设计文档放在 docs/ 下；文档与注释中的易变数值只写常量名，数值以代码为准"',
+      '  - "先方案后代码；每个阶段经用户审核，实测通过前不登记版本"',
       'stages:',
       '  - id: plan',
       '    title: 整体方案',
@@ -174,53 +226,355 @@ window.__ModuleLoader__.load({
       '',
       '# 新项目工作流',
       '',
+      '这份模板包含三个阶段：整体方案、实现与示例、实测验收。每个阶段都有目标、边界、必须产出、验收标准和执行清单；执行清单可直接在面板展开维护，或由外部 AI 在 WORKFLOW.md 中更新。',
+      '',
       '## plan — 整体方案',
       '',
       '### 目标',
-      '明确整体架构、模块边界、依赖方向和实施顺序。',
+      '明确整体架构、模块边界、依赖方向、对外接口和实施顺序，形成可供评审与后续开发使用的方案。',
       '',
       '### 边界',
-      '只定架构与路线图，不提前展开实现细节，不写业务代码。',
+      '只定架构与路线图，不提前展开实现细节，不写业务代码；未决事项登记为待定项，不擅自扩大范围。',
       '',
       '### 必须产出',
-      '- docs/architecture.md：总体架构图、模块职责和实施顺序',
-      '- 对外接口或能力清单',
+      '- docs/architecture.md：总体架构图、模块职责、层间契约和实施顺序',
+      '- 对外接口或能力清单（名称、职责、输入输出形态）',
+      '- 待定项与风险清单，以及评审结论',
       '',
       '### 验收标准',
-      '- 边界与依赖方向清晰，没有未决的高风险阻塞',
+      '- 模块边界、依赖方向和实施顺序清晰，没有未决的高风险阻塞',
+      '- 任意需求都能唯一落到某个模块或阶段',
       '- 用户评审通过并确认进入下一阶段',
+      '',
+      '### 执行清单',
+      '- [ ] 梳理模块、边界与依赖方向',
+      '- [ ] 整理待定项并提交用户评审',
+      '- [ ] 起草架构图、接口职责清单与实施顺序',
+      '- [ ] 根据审核结论修订并冻结方案',
       '',
       '## build — 实现与示例',
       '',
       '### 目标',
-      '按已审核的方案完成实现、必要的单元测试和可运行示例。',
+      '按已审核的方案完成可运行实现、必要的单元测试、可运行示例和阶段说明文档，并自测主要流程与异常路径。',
       '',
       '### 边界',
-      '只实现已确认范围；不擅自扩展接口，不跳过自测。',
+      '只实现已确认范围；不擅自扩展接口，不跳过自测，不在实现阶段修改未评审的架构边界。',
       '',
       '### 必须产出',
       '- 可编译、可导入的实现代码与自测',
-      '- example/ 下可运行的最小调用示例',
-      '- 本阶段说明文档',
+      '- examples/ 下可运行的最小调用示例',
+      '- 本阶段说明文档：作用、调用关系、接口、配置与已知限制',
+      '- 自测记录与新增/修改文件清单',
       '',
       '### 验收标准',
-      '- 自动化测试与示例运行通过',
+      '- 自动化测试与示例运行通过，异常分支有明确处理',
+      '- 实现与已审核方案一致，没有未说明的接口变化',
       '- 文档写明作用、调用关系、接口与注意事项',
+      '',
+      '### 执行清单',
+      '- [ ] 确认方案审核结论并冻结接口',
+      '- [ ] 建立目录、模块骨架与最小可运行路径',
+      '- [ ] 填充实现细节和异常处理',
+      '- [ ] 编写自动化测试与运行示例',
+      '- [ ] 同步阶段说明文档与已知限制',
       '',
       '## verify — 实测验收',
       '',
       '### 目标',
-      '由用户在真实环境或完整场景下确认示例和交付物满足需求。',
+      '由用户在真实环境或完整场景下确认示例和交付物满足需求，记录实测结果，并完成必要的修复与复测。',
       '',
       '### 边界',
-      '不代替用户伪造实测结论；发现方案问题先回到设计阶段，不直接堆补丁。',
+      '不代替用户伪造实测结论；发现方案问题先回到设计阶段，不直接堆补丁；不在验收阶段擅自增加新功能。',
       '',
       '### 必须产出',
-      '- 实测记录：步骤、结果、问题与修复验证',
+      '- 实测记录：步骤、输入、结果、问题与修复验证',
       '- 已确认可以交付的文件清单',
+      '- 版本变动登记与交付说明',
       '',
       '### 验收标准',
       '- 用户明确确认通过，或问题已修复并复测通过',
+      '- 关键异常路径有记录，未验证事项明确登记',
+      '- 交付文件清单、文档和版本记录一致',
+      '',
+      '### 执行清单',
+      '- [ ] 准备实测环境、输入数据与复现步骤',
+      '- [ ] 用户按场景实测并记录结果',
+      '- [ ] 修复问题并重新验证',
+      '- [ ] 整理交付文件、文档和版本记录',
+      '',
+    ].join('\n')
+
+    const PARALLEL_TEMPLATE = [
+      '---',
+      'workflow: software-dev',
+      'version: 2',
+      'project: 并行任务示例',
+      'notes:',
+      '  - "公共基础完成后，各并行分支独立推进，互不等待，也不提前执行其它分支的步骤"',
+      '  - "只有并行组全部分支完成后，才进入整合层；所有阶段仍由用户审核确认"',
+      'stages:',
+      '  - id: foundation',
+      '    title: 方案与公共基础',
+      '    status: active',
+      '  - type: parallel',
+      '    id: delivery',
+      '    title: 并行业务交付',
+      '    branches:',
+      '      - id: backend',
+      '        title: 后端实现分支',
+      '        stages:',
+      '          - id: backend-api',
+      '            title: 接口与数据模型',
+      '            status: pending',
+      '          - id: backend-core',
+      '            title: 核心逻辑与测试',
+      '            status: pending',
+      '      - id: frontend',
+      '        title: 前端实现分支',
+      '        stages:',
+      '          - id: frontend-flow',
+      '            title: 页面流程与交互',
+      '            status: pending',
+      '          - id: frontend-integration',
+      '            title: 接口接入与联调',
+      '            status: pending',
+      '      - id: docs',
+      '        title: 文档分支',
+      '        stages:',
+      '          - id: docs-guide',
+      '            title: 接口与使用说明',
+      '            status: pending',
+      '          - id: docs-example',
+      '            title: 示例与验收记录',
+      '            status: pending',
+      '  - id: integration',
+      '    title: 整合与系统联调',
+      '    status: pending',
+      '  - id: acceptance',
+      '    title: 整线验收与交付',
+      '    status: pending',
+      '---',
+      '',
+      '# 并行任务工作流',
+      '',
+      '这份 version 2 示例展示“公共基础 → 并行分支 → 整合 → 验收”。不同分支可以同时进行；每个分支内仍按阶段顺序推进。只有所有分支完成后，面板才会解锁整合阶段。',
+      '',
+      '## foundation — 方案与公共基础',
+      '',
+      '### 目标',
+      '明确整体架构、公共契约和并行分工，并为所有分支准备可独立依赖的基础模块、接口或 fake 实现。',
+      '',
+      '### 边界',
+      '只做公共方案、接口契约、公共基础和最小验证；不为任何单一业务分支提前实现其内部细节。',
+      '',
+      '### 必须产出',
+      '- 总体架构图、并行分支划分和汇合条件',
+      '- 公共接口契约、数据形状与错误约定',
+      '- 公共基础模块与最小可运行验证',
+      '- 待定项、风险和评审结论',
+      '',
+      '### 验收标准',
+      '- 各分支的职责、边界和依赖方向清晰，没有相互等待',
+      '- 公共契约足以支持各分支独立开发和替换下层',
+      '- 用户确认公共基础稳定，可以开启并行分支',
+      '',
+      '### 执行清单',
+      '- [ ] 梳理整体架构与并行分支划分',
+      '- [ ] 定义公共接口契约和汇合条件',
+      '- [ ] 实现公共基础与最小验证',
+      '- [ ] 提交用户审核并开启并行分支',
+      '',
+      '## backend-api — 接口与数据模型',
+      '',
+      '### 目标',
+      '定义后端对外接口、请求响应数据模型、错误返回和数据结构边界。',
+      '',
+      '### 边界',
+      '只做接口与数据模型设计及必要骨架；不实现核心业务逻辑，不修改前端与文档分支的文件。',
+      '',
+      '### 必须产出',
+      '- 接口清单、入参出参、错误码与示例',
+      '- 数据模型或 schema 文件',
+      '- 接口级自测或契约测试',
+      '',
+      '### 验收标准',
+      '- 接口、数据模型和错误约定与公共契约一致',
+      '- 关键输入输出有可复核示例，异常路径有定义',
+      '- 用户审核通过并确认进入核心实现',
+      '',
+      '### 执行清单',
+      '- [ ] 确认公共契约与后端边界',
+      '- [ ] 定义接口、数据模型和错误码',
+      '- [ ] 补齐契约测试与接口示例',
+      '- [ ] 提交用户审核',
+      '',
+      '## backend-core — 核心逻辑与测试',
+      '',
+      '### 目标',
+      '按已审核的接口与数据模型实现后端核心逻辑、持久化或状态处理，并完成自动化测试。',
+      '',
+      '### 边界',
+      '只实现后端分支范围；不修改前端页面，不提前做整合层编排。',
+      '',
+      '### 必须产出',
+      '- 后端核心实现与单元测试',
+      '- 可运行的最小示例或接口调用脚本',
+      '- 后端接口说明、配置和已知限制',
+      '',
+      '### 验收标准',
+      '- 核心流程、异常分支和边界条件测试通过',
+      '- 接口行为与已审核契约一致',
+      '- 分支可独立运行和验证，不等待其它分支',
+      '',
+      '### 执行清单',
+      '- [ ] 实现核心逻辑和异常处理',
+      '- [ ] 编写并运行自动化测试',
+      '- [ ] 提供独立示例并记录验证结果',
+      '- [ ] 提交用户审核后端交付',
+      '',
+      '## frontend-flow — 页面流程与交互',
+      '',
+      '### 目标',
+      '实现前端页面流程、交互状态、错误提示和可视化结果，优先使用 fake 或契约数据独立开发。',
+      '',
+      '### 边界',
+      '只做前端分支页面与交互；不改后端实现和文档分支内容，不直接依赖后端内部私有实现。',
+      '',
+      '### 必须产出',
+      '- 页面流程与组件实现',
+      '- 交互状态、加载、空态、错误态处理',
+      '- 离屏或可自动化的界面冒烟用例',
+      '',
+      '### 验收标准',
+      '- 主流程与关键异常路径可操作、可复核',
+      '- 界面只通过已约定接口或 fake 数据工作',
+      '- 用户确认页面流程符合预期',
+      '',
+      '### 执行清单',
+      '- [ ] 确认页面流程和交互口径',
+      '- [ ] 实现主流程与加载、空态、错误态',
+      '- [ ] 编写界面冒烟或交互测试',
+      '- [ ] 提交用户审核',
+      '',
+      '## frontend-integration — 接口接入与联调',
+      '',
+      '### 目标',
+      '把前端页面接入约定的后端接口，完成真实数据流转、异常提示和端到端联调。',
+      '',
+      '### 边界',
+      '只做前端接线与联调；接口契约需要调整时回到对应分支或公共方案评审，不直接修改后端内部实现。',
+      '',
+      '### 必须产出',
+      '- 前端接口接入实现',
+      '- 端到端联调记录与问题修复',
+      '- 前端使用说明与已知限制',
+      '',
+      '### 验收标准',
+      '- 后端接口返回与前端展示、错误提示一致',
+      '- 端到端流程在约定环境中可复现',
+      '- 不依赖未冻结的临时 mock 或私有字段',
+      '',
+      '### 执行清单',
+      '- [ ] 核对接口契约和错误约定',
+      '- [ ] 完成前端接口接入',
+      '- [ ] 联调正常、异常和边界场景',
+      '- [ ] 提交用户审核前端交付',
+      '',
+      '## docs-guide — 接口与使用说明',
+      '',
+      '### 目标',
+      '编写面向使用者的接口说明、配置方式、运行步骤和已知限制，确保文档与实现和契约一致。',
+      '',
+      '### 边界',
+      '只做文档分支；不改业务代码，不复制其它分支已经维护的事实，引用对应文件即可。',
+      '',
+      '### 必须产出',
+      '- 接口与使用说明文档',
+      '- 配置项、运行步骤和常见问题',
+      '- 文档中引用的文件与链接核对记录',
+      '',
+      '### 验收标准',
+      '- 新读者可按文档完成安装、运行和主要操作',
+      '- 易变数值写常量名或代码位置，不写死过期值',
+      '- 文档链接与引用路径可访问',
+      '',
+      '### 执行清单',
+      '- [ ] 梳理接口、配置和运行流程',
+      '- [ ] 编写使用说明并逐个核对链接',
+      '- [ ] 补充已知限制和常见问题',
+      '- [ ] 提交用户审核',
+      '',
+      '## docs-example — 示例与验收记录',
+      '',
+      '### 目标',
+      '提供可运行示例和验收记录，展示真实调用路径与关键异常处理，并保留可复核的证据。',
+      '',
+      '### 边界',
+      '只做示例与验收文档；不代替代码分支实现功能，不代替用户伪造实测结论。',
+      '',
+      '### 必须产出',
+      '- 与接口说明对应的一组可运行示例',
+      '- 验收步骤、结果和问题处理记录',
+      '- 交付文件清单和未验证事项',
+      '',
+      '### 验收标准',
+      '- 示例可按说明运行并覆盖主要调用路径',
+      '- 验收记录包含环境、步骤、结果和问题结论',
+      '- 未验证事项明确登记，不写成已通过',
+      '',
+      '### 执行清单',
+      '- [ ] 按使用说明编写可运行示例',
+      '- [ ] 记录验收步骤、环境和结果',
+      '- [ ] 登记问题、修复与复测结论',
+      '- [ ] 提交用户审核',
+      '',
+      '## integration — 整合与系统联调',
+      '',
+      '### 目标',
+      '在三条并行分支全部完成后，把后端、前端和文档示例串成完整流程并完成系统联调。',
+      '',
+      '### 边界',
+      '只做整合编排和跨分支联调；不复制下层实现，不绕过已冻结的接口，不修改单一分支的内部逻辑。',
+      '',
+      '### 必须产出',
+      '- 整合层或编排入口实现',
+      '- 端到端联调测试、示例与记录',
+      '- 各分支接口与协作边界的最终说明',
+      '',
+      '### 验收标准',
+      '- 完整流程可从入口跑通，异常和中断路径可控',
+      '- 整合层只通过各分支对外接口或信号协作',
+      '- 用户确认整合结果满足完整场景',
+      '',
+      '### 执行清单',
+      '- [ ] 确认并行组三个分支全部完成',
+      '- [ ] 接入各分支对外接口并实现编排',
+      '- [ ] 完成端到端正常与异常联调',
+      '- [ ] 提交用户审核整合结果',
+      '',
+      '## acceptance — 整线验收与交付',
+      '',
+      '### 目标',
+      '在完整场景下完成验收、文档校对、版本记录和交付收口，形成可交付的最终版本。',
+      '',
+      '### 边界',
+      '只做验收、缺陷修复、文档校对与交付；不新增未经评审的功能，不代用户执行上传或发布。',
+      '',
+      '### 必须产出',
+      '- 完整验收记录：环境、步骤、结果、异常与修复',
+      '- 文档、示例和交付文件清单的最终校对',
+      '- 版本变动记录与未决事项清零或登记',
+      '',
+      '### 验收标准',
+      '- 完整流程与关键异常路径验收通过并有实测记录',
+      '- 文档、示例、接口说明和版本记录一致',
+      '- 遗留事项已清零或明确登记',
+      '',
+      '### 执行清单',
+      '- [ ] 按完整场景执行验收并记录结果',
+      '- [ ] 修复验收缺陷并复测',
+      '- [ ] 校对文档、示例和交付清单',
+      '- [ ] 登记版本变动并提交用户确认',
       '',
     ].join('\n')
 
@@ -416,6 +770,27 @@ window.__ModuleLoader__.load({
         color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-2);
         font-size: 11px; line-height: 1.5; white-space: nowrap;
       }
+      .dsh-wft-prompt-mode {
+        display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+        margin: 13px 0 7px;
+      }
+      .dsh-wft-prompt-mode-label { color: var(--dsw-alias-label-secondary); font-size: 11.5px; font-weight: 650; }
+      .dsh-wft-prompt-mode-tabs {
+        display: inline-flex; gap: 2px; padding: 2px;
+        border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px;
+        background: var(--dsw-alias-bg-layer-2);
+      }
+      .dsh-wft-prompt-mode-tab {
+        appearance: none; border: 0; border-radius: 6px; padding: 3px 8px;
+        color: var(--dsw-alias-label-secondary); background: transparent;
+        font-size: 11px; font-weight: 600; line-height: 1.5; cursor: pointer;
+      }
+      .dsh-wft-prompt-mode-tab:hover:not(:disabled) { color: var(--dsw-alias-label-primary); }
+      .dsh-wft-prompt-mode-tab.is-selected {
+        color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-1);
+        box-shadow: 0 0 0 1px var(--dsw-alias-border-l1);
+      }
+      .dsh-wft-prompt-mode-tab:disabled { opacity: .5; cursor: not-allowed; }
       .dsh-wft-prompt {
         margin: 0; padding: 11px 12px; max-height: 264px; overflow: auto;
         border: 1px solid var(--dsw-alias-border-l1); border-radius: 9px;
@@ -529,6 +904,109 @@ window.__ModuleLoader__.load({
         background: color-mix(in srgb, var(--dsw-alias-brand-primary) 7%, transparent);
       }
       .dsh-wft-step-rollback:disabled { opacity: .42; cursor: not-allowed; }
+      .dsh-wft-stage-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+      .dsh-wft-checklist-toggle {
+        appearance: none; display: inline-flex; align-items: center; gap: 5px;
+        padding: 2px 7px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 999px;
+        color: var(--dsw-alias-label-secondary); background: transparent;
+        font-size: 11px; font-weight: 600; line-height: 1.5; cursor: pointer;
+      }
+      .dsh-wft-checklist-toggle:hover {
+        color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l2);
+        background: var(--dsw-alias-bg-layer-2);
+      }
+      .dsh-wft-checklist-toggle[aria-expanded="true"] {
+        color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l2);
+        background: var(--dsw-alias-bg-layer-2);
+      }
+      .dsh-wft-checklist-caret { transition: transform .15s ease; }
+      .dsh-wft-checklist-toggle[aria-expanded="true"] .dsh-wft-checklist-caret { transform: rotate(90deg); }
+      .dsh-wft-checklist-toggle-count {
+        padding: 0 4px; border-radius: 999px; background: var(--dsw-alias-bg-layer-2);
+        font-size: 10.5px; font-variant-numeric: tabular-nums;
+      }
+      .dsh-wft-checklist {
+        margin-top: 7px; padding: 9px 10px;
+        border: 1px solid var(--dsw-alias-border-l1); border-radius: 9px;
+        background: var(--dsw-alias-bg-layer-2);
+      }
+      .dsh-wft-checklist-hint {
+        margin: 0 0 7px; color: var(--dsw-alias-label-secondary);
+        font-size: 11px; line-height: 1.55; overflow-wrap: anywhere;
+      }
+      .dsh-wft-checklist-conflict {
+        margin: 0 0 7px; padding: 6px 8px;
+        border: 1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 34%, var(--dsw-alias-border-l1));
+        border-radius: 7px; color: var(--dsh-wft-warn-ink);
+        background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 8%, var(--dsw-alias-bg-layer-1));
+        font-size: 11px; line-height: 1.5; overflow-wrap: anywhere;
+      }
+      .dsh-wft-checklist-empty {
+        margin: 0; color: var(--dsw-alias-label-secondary); font-size: 11.5px; line-height: 1.55; overflow-wrap: anywhere;
+      }
+      .dsh-wft-checklist-list, .dsh-wft-checklist-form {
+        display: flex; flex-direction: column; gap: 5px; margin: 0; padding: 0; list-style: none;
+      }
+      .dsh-wft-checklist-row { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
+      .dsh-wft-checklist-check {
+        flex: none; width: 14px; height: 14px; margin: 3px 0 0; padding: 0;
+        accent-color: var(--dsw-alias-brand-primary); cursor: pointer;
+      }
+      .dsh-wft-checklist-check:disabled { cursor: not-allowed; opacity: .55; }
+      .dsh-wft-checklist-text {
+        flex: 1; min-width: 0; color: var(--dsw-alias-label-primary);
+        font-size: 12px; line-height: 1.55; overflow-wrap: anywhere;
+      }
+      .dsh-wft-checklist-text.is-done {
+        color: var(--dsw-alias-label-secondary);
+        text-decoration: line-through;
+        text-decoration-color: color-mix(in srgb, var(--dsw-alias-label-secondary) 52%, transparent);
+      }
+      .dsh-wft-checklist-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+      .dsh-wft-checklist-action {
+        appearance: none; padding: 2px 7px;
+        border: 1px solid var(--dsw-alias-border-l1); border-radius: 6px;
+        color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-1);
+        font-size: 11px; font-weight: 600; line-height: 1.5; cursor: pointer;
+      }
+      .dsh-wft-checklist-action:hover:not(:disabled) {
+        color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l2);
+      }
+      .dsh-wft-checklist-action-primary {
+        color: var(--dsw-alias-bg-base); background: var(--dsw-alias-brand-primary);
+        border-color: var(--dsw-alias-brand-primary);
+      }
+      .dsh-wft-checklist-action-primary:hover:not(:disabled) {
+        color: var(--dsw-alias-bg-base); border-color: transparent;
+        background: color-mix(in srgb, var(--dsw-alias-brand-primary) 86%, var(--dsw-alias-label-primary));
+      }
+      .dsh-wft-checklist-action:disabled { opacity: .5; cursor: not-allowed; }
+      .dsh-wft-checklist-edit-row {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0;
+      }
+      .dsh-wft-checklist-edit-row .dsh-wft-checklist-check { margin: 0; }
+      .dsh-wft-checklist-input {
+        flex: 1 1 120px; min-width: 0; padding: 4px 6px;
+        border: 1px solid var(--dsw-alias-border-l1); border-radius: 6px;
+        color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base);
+        font: inherit; font-size: 12px; line-height: 1.45;
+      }
+      .dsh-wft-checklist-input:focus-visible {
+        outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px;
+      }
+      .dsh-wft-checklist-input:disabled { opacity: .55; }
+      .dsh-wft-checklist-row-actions { display: inline-flex; flex: none; align-items: center; gap: 3px; }
+      .dsh-wft-checklist-mini {
+        appearance: none; display: inline-flex; align-items: center; justify-content: center;
+        width: 22px; height: 22px; padding: 0;
+        border: 1px solid var(--dsw-alias-border-l1); border-radius: 5px;
+        color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-1);
+        font-size: 12px; line-height: 1; cursor: pointer;
+      }
+      .dsh-wft-checklist-mini:hover:not(:disabled) {
+        color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l2);
+      }
+      .dsh-wft-checklist-mini:disabled { opacity: .38; cursor: not-allowed; }
       .dsh-wft-parallel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
       .dsh-wft-parallel-title { color: var(--dsw-alias-label-primary); font-size: 13px; font-weight: 650; line-height: 1.5; overflow-wrap: anywhere; }
       .dsh-wft-parallel.is-done .dsh-wft-parallel-title,
@@ -646,6 +1124,13 @@ window.__ModuleLoader__.load({
       h('path', { d: 'M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2' }))
     }
 
+    function ChevronIcon({ size = 11, ...rest }) {
+      return h('svg', {
+        viewBox: '0 0 16 16', width: size, height: size, fill: 'none', stroke: 'currentColor',
+        strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true, focusable: 'false', ...rest,
+      }, h('path', { d: 'm6 3.5 4.5 4.5L6 12.5' }))
+    }
+
     function FileIcon({ size = 12, ...rest }) {
       return h('svg', {
         viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor',
@@ -712,6 +1197,73 @@ window.__ModuleLoader__.load({
       if (prompts !== null && typeof prompts === 'object' && typeof prompts[stageId] === 'string') return prompts[stageId]
       if (state?.activeStageId === stageId && typeof snapshot?.prompt === 'string') return snapshot.prompt
       return ''
+    }
+
+    function shortPromptForStage(snapshot, state, stageId) {
+      if (typeof stageId !== 'string' || stageId === '') return ''
+      const prompts = snapshot?.shortPrompts
+      if (prompts !== null && typeof prompts === 'object' && typeof prompts[stageId] === 'string') return prompts[stageId]
+      if (state?.activeStageId === stageId && typeof snapshot?.shortPrompt === 'string') return snapshot.shortPrompt
+      return ''
+    }
+
+    function checklistOf(stage) {
+      if (!Array.isArray(stage?.checklist)) return []
+      return stage.checklist
+        .filter(item => item !== null && typeof item === 'object' && typeof item.text === 'string')
+        .map(item => ({ text: item.text, checked: item.checked === true }))
+    }
+
+    function checklistCounts(items) {
+      const total = items.length
+      const done = items.filter(item => item.checked === true).length
+      return { total, done }
+    }
+
+    let checklistUidSeed = 0
+
+    function toChecklistDraft(items) {
+      return (Array.isArray(items) ? items : []).map(item => ({
+        text: typeof item?.text === 'string' ? item.text : '',
+        checked: item?.checked === true,
+        uid: `cl-${++checklistUidSeed}`,
+      }))
+    }
+
+    function checklistSignature(items) {
+      return JSON.stringify((Array.isArray(items) ? items : []).map(item => [
+        typeof item?.text === 'string' ? item.text : '',
+        item?.checked === true,
+      ]))
+    }
+
+    function pruneEditingChecklists(previous, snapshot) {
+      const entries = Object.entries(previous ?? {})
+      if (entries.length === 0) return previous ?? {}
+      if (snapshot?.status !== 'ready' || !Array.isArray(snapshot?.state?.stages)) return {}
+      const stageIds = new Set(snapshot.state.stages.map(stage => stage.id))
+      const retained = entries.filter(([stageId, editing]) => editing === true && stageIds.has(stageId))
+      if (retained.length === entries.length) return previous
+      return Object.fromEntries(retained)
+    }
+
+    function toggleChecklistItem(items, index, checked) {
+      return items.map((item, itemIndex) => itemIndex === index ? { ...item, checked: checked === true } : { ...item })
+    }
+
+    function moveChecklistItem(items, index, delta) {
+      const target = index + delta
+      if (target < 0 || target >= items.length) return items.map(item => ({ ...item }))
+      const next = items.map(item => ({ ...item }))
+      const [item] = next.splice(index, 1)
+      next.splice(target, 0, item)
+      return next
+    }
+
+    function normalizeChecklistDraft(items) {
+      return (Array.isArray(items) ? items : [])
+        .map(item => ({ text: typeof item?.text === 'string' ? item.text.trim() : '', checked: item?.checked === true }))
+        .filter(item => item.text !== '')
     }
 
     function advanceActionKey(state, active) {
@@ -783,6 +1335,235 @@ window.__ModuleLoader__.load({
       }, t('action.rollback'))
     }
 
+    function ChecklistRows({
+      t, stage, items, editing = false, draft = [], busy = false, saving = false, conflict = false,
+      readOnly = false, actionRef, onEdit, onCancel, onSave, onDraftChange, onAdd, onRemove, onMove, onToggle,
+    }) {
+      const editingMode = editing === true
+      const source = editingMode ? draft : items
+      const disabled = busy === true || readOnly === true
+      const hint = readOnly ? t('checklist.readOnly') : t('checklist.hint')
+      const itemLabel = (item, index) => {
+        const text = typeof item?.text === 'string' && item.text.trim() !== '' ? item.text : t('checklist.placeholder')
+        return `${t('checklist.title')} ${index + 1}: ${text}`
+      }
+      const list = editingMode
+        ? (source.length === 0
+          ? h('p', { className: 'dsh-wft-checklist-empty' }, t('checklist.empty'))
+          : h('div', { className: 'dsh-wft-checklist-form' }, source.map((item, index) => {
+            const label = itemLabel(item, index)
+            return h('div', {
+              key: item.uid ?? String(index), className: 'dsh-wft-checklist-edit-row',
+              'data-wf-checklist-edit-row': index,
+            },
+            h('input', {
+              type: 'checkbox', className: 'dsh-wft-checklist-check', checked: item.checked === true,
+              disabled, onChange: () => onDraftChange?.(index, { checked: item.checked !== true }),
+              'aria-label': label, 'data-wf-checklist-edit-check': index,
+            }),
+            h('input', {
+              type: 'text', className: 'dsh-wft-checklist-input', value: item.text,
+              placeholder: t('checklist.placeholder'), disabled, autoFocus: index === 0,
+              onChange: event => onDraftChange?.(index, { text: event.target.value }),
+              'aria-label': label, 'data-wf-checklist-input': index,
+            }),
+            h('span', { className: 'dsh-wft-checklist-row-actions' },
+              h('button', {
+                type: 'button', className: 'dsh-wft-checklist-mini', disabled: disabled || index === 0,
+                onClick: () => onMove?.(index, -1), title: t('checklist.moveUp'),
+                'aria-label': `${t('checklist.moveUp')} ${label}`, 'data-wf-checklist-move-up': index,
+              }, '↑'),
+              h('button', {
+                type: 'button', className: 'dsh-wft-checklist-mini', disabled: disabled || index === source.length - 1,
+                onClick: () => onMove?.(index, 1), title: t('checklist.moveDown'),
+                'aria-label': `${t('checklist.moveDown')} ${label}`, 'data-wf-checklist-move-down': index,
+              }, '↓'),
+              h('button', {
+                type: 'button', className: 'dsh-wft-checklist-mini', disabled,
+                onClick: () => onRemove?.(index), title: t('checklist.remove'),
+                'aria-label': `${t('checklist.remove')} ${label}`, 'data-wf-checklist-remove': index,
+              }, '×')))
+          })))
+        : (source.length === 0
+          ? h('p', { className: 'dsh-wft-checklist-empty' }, t('checklist.empty'))
+          : h('ul', { className: 'dsh-wft-checklist-list' }, source.map((item, index) => h('li', {
+            key: item.uid ?? String(index), className: 'dsh-wft-checklist-row',
+            'data-wf-checklist-item': index,
+          },
+          h('input', {
+            type: 'checkbox', className: 'dsh-wft-checklist-check', checked: item.checked === true,
+            disabled, onChange: () => onToggle?.(index, item.checked !== true),
+            'aria-label': itemLabel(item, index),
+            'data-wf-checklist-check': index,
+          }),
+          h('span', { className: `dsh-wft-checklist-text${item.checked === true ? ' is-done' : ''}` }, item.text)))))
+      const actions = editingMode
+        ? h('div', { className: 'dsh-wft-checklist-actions' },
+          !readOnly ? h('button', {
+            type: 'button', className: 'dsh-wft-checklist-action', disabled: busy,
+            onClick: onAdd, autoFocus: source.length === 0, 'data-wf-checklist-add': stage.id,
+          }, t('checklist.add')) : null,
+          !readOnly ? h('button', {
+            type: 'button', className: 'dsh-wft-checklist-action dsh-wft-checklist-action-primary',
+            disabled: busy || conflict, onClick: onSave, title: conflict ? t('checklist.conflict') : undefined,
+            'data-wf-checklist-save': stage.id,
+          }, saving ? t('checklist.saving') : t('checklist.save')) : null,
+          !readOnly ? h('button', {
+            type: 'button', className: 'dsh-wft-checklist-action', disabled: busy,
+            onClick: onCancel, 'data-wf-checklist-cancel': stage.id,
+          }, t('checklist.cancel')) : null)
+        : (!readOnly ? h('div', { className: 'dsh-wft-checklist-actions' },
+          h('button', {
+            type: 'button', className: 'dsh-wft-checklist-action', disabled: busy,
+            onClick: onEdit, ref: actionRef, 'data-wf-checklist-edit': stage.id,
+          }, source.length === 0 ? t('checklist.add') : t('checklist.edit'))) : null)
+      return h('div', {
+        className: 'dsh-wft-checklist', 'data-wf-checklist': stage.id,
+        'data-wf-checklist-editing': editingMode ? 'true' : 'false',
+      },
+      h('p', { className: 'dsh-wft-checklist-hint' }, hint),
+      conflict === true && editingMode
+        ? h('p', {
+          className: 'dsh-wft-checklist-conflict', role: 'alert',
+          'data-wf-checklist-conflict': stage.id,
+        }, t('checklist.conflict'))
+        : null,
+      list,
+      actions)
+    }
+
+    function ChecklistEditor(props) {
+      const { stage, items, onSave, onEditingChange, busy = false, saving = false, readOnly = false } = props
+      const signature = checklistSignature(items)
+      const [editing, setEditing] = useState(false)
+      const [draft, setDraft] = useState(() => toChecklistDraft(items))
+      const [baseSignature, setBaseSignature] = useState(signature)
+      const actionRef = useRef(null)
+      const returnFocusRef = useRef(false)
+      const conflict = editing === true && signature !== baseSignature
+      useEffect(() => {
+        if (!editing) {
+          setDraft(toChecklistDraft(items))
+          setBaseSignature(signature)
+        }
+      }, [signature, editing, stage.id])
+      useEffect(() => {
+        if (!editing && returnFocusRef.current) {
+          returnFocusRef.current = false
+          if (actionRef.current !== null && typeof actionRef.current.focus === 'function') {
+            actionRef.current.focus()
+          }
+        }
+      }, [editing])
+      useEffect(() => {
+        if (readOnly === true && editing === true) {
+          setDraft(toChecklistDraft(items))
+          setBaseSignature(signature)
+          returnFocusRef.current = false
+          setEditing(false)
+          onEditingChange?.(stage.id, false)
+        }
+      }, [readOnly, editing, signature, stage.id])
+      const setEditingState = (value) => {
+        setEditing(value)
+        onEditingChange?.(stage.id, value)
+      }
+      const startEditing = () => {
+        setDraft(toChecklistDraft(items))
+        setBaseSignature(signature)
+        returnFocusRef.current = false
+        setEditingState(true)
+      }
+      const cancelEditing = () => {
+        setDraft(toChecklistDraft(items))
+        setBaseSignature(signature)
+        returnFocusRef.current = true
+        setEditingState(false)
+      }
+      const changeDraft = (index, patch) => {
+        setDraft(previous => previous.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item))
+      }
+      const addDraft = () => setDraft(previous => [...previous, {
+        text: '', checked: false, uid: `cl-${++checklistUidSeed}`,
+      }])
+      const removeDraft = index => setDraft(previous => previous.filter((_, itemIndex) => itemIndex !== index))
+      const moveDraft = (index, delta) => setDraft(previous => moveChecklistItem(previous, index, delta))
+      const saveDraft = async () => {
+        if (typeof onSave !== 'function' || conflict || busy) return
+        const next = normalizeChecklistDraft(draft)
+        const ok = await onSave(stage.id, next)
+        if (ok !== false) {
+          returnFocusRef.current = true
+          setEditingState(false)
+        }
+      }
+      return h(ChecklistRows, {
+        ...props,
+        editing,
+        draft,
+        busy,
+        saving,
+        conflict,
+        actionRef,
+        onEdit: startEditing,
+        onCancel: cancelEditing,
+        onSave: saveDraft,
+        onDraftChange: changeDraft,
+        onAdd: addDraft,
+        onRemove: removeDraft,
+        onMove: moveDraft,
+      })
+    }
+
+    function StageRow(props) {
+      const {
+        t, stage, expanded = false, onToggleStage, savingChecklist = false, checklistBusy = false,
+        editingChecklist = false, readOnly = false, onChecklistToggle, onChecklistSave,
+        onChecklistEditingChange, onRollback, canRollback,
+      } = props
+      const checklist = checklistOf(stage)
+      const counts = checklistCounts(checklist)
+      const panelId = `dsh-wft-checklist-panel-${stage.id}`
+      return h('li', {
+        className: `dsh-wft-step is-${stage.status}`,
+        'data-wf-stage': stage.id, 'data-wf-stage-status': stage.status,
+        'aria-current': stage.status === 'active' ? 'step' : undefined,
+      },
+      h('span', { className: `dsh-wft-marker is-${stage.status}`, 'aria-hidden': true },
+        stage.status === 'done' ? h(CheckIcon, { size: 14 }) : String(stage.index + 1)),
+      h('div', { className: 'dsh-wft-step-body' },
+        h('div', { className: 'dsh-wft-step-head' },
+          h('span', { className: 'dsh-wft-step-title' }, stage.title),
+          h(Badge, { t, status: stage.status })),
+        h('div', { className: 'dsh-wft-step-meta' },
+          h('span', { className: 'dsh-wft-step-id' }, stage.id),
+          h(RollbackButton, { t, stage, onRollback, canRollback })),
+        h('div', { className: 'dsh-wft-stage-tools' },
+          h('button', {
+            type: 'button', className: 'dsh-wft-checklist-toggle',
+            onClick: () => onToggleStage?.(stage.id),
+            disabled: editingChecklist === true,
+            'aria-expanded': expanded === true ? 'true' : 'false', 'aria-controls': panelId,
+            title: editingChecklist === true ? t('checklist.toggleEditingHint') : t('checklist.toggle'),
+            'aria-label': editingChecklist === true ? t('checklist.toggleEditingHint') : `${t('checklist.toggle')} ${stage.title}`,
+            'data-wf-checklist-toggle': stage.id,
+          },
+          h(ChevronIcon, { className: 'dsh-wft-checklist-caret' }),
+          h('span', null, t('checklist.title')),
+          h('span', { className: 'dsh-wft-checklist-toggle-count' }, `${counts.done} / ${counts.total}`))),
+        expanded === true
+          ? h('div', { id: panelId, 'data-wf-checklist-panel': stage.id },
+            h(ChecklistEditor, {
+              t, stage, items: checklist, readOnly,
+              busy: checklistBusy === true || savingChecklist === true,
+              saving: savingChecklist === true,
+              onToggle: (index, checked) => onChecklistToggle?.(stage.id, index, checked),
+              onSave: (stageId, items) => onChecklistSave?.(stageId, items),
+              onEditingChange: (stageId, editing) => onChecklistEditingChange?.(stageId, editing),
+            }))
+          : null))
+    }
+
     function Header({ t, snapshot, refreshing, onRefresh }) {
       const title = snapshot?.state?.project ?? snapshot?.projectDirectoryName ?? t('tab.title')
       return h('header', { className: 'dsh-wft-head' },
@@ -818,7 +1599,10 @@ window.__ModuleLoader__.load({
       return h('span', { className: `dsh-wft-badge dsh-wft-badge-${status}` }, t(`status.${status}`))
     }
 
-    function CurrentStage({ t, snapshot, active, prompt, copied, advancing, rollingBack, refreshing, onCopy, onAdvance }) {
+    function CurrentStage({
+      t, snapshot, active, prompt, promptMode = 'full', copied, advancing, rollingBack,
+      refreshing, savingChecklist = false, onCopy, onAdvance, onPromptModeChange,
+    }) {
       const { state } = snapshot
       if (active === undefined) {
         const allDone = state.counts.done === state.stages.length
@@ -831,6 +1615,7 @@ window.__ModuleLoader__.load({
       }
       const readOnly = snapshot.status !== 'ready'
       const missing = Array.isArray(active.missingFields) ? active.missingFields : []
+      const mode = promptMode === 'short' ? 'short' : 'full'
       const kicker = state.version === 2 && active.blockType === 'parallel'
         ? `${t('summary.parallelBranch')} · ${active.branchTitle} · ${active.branchStageIndex + 1} / ${active.branchStageCount}`
         : `${t('summary.currentStage')} · ${active.index + 1} / ${state.stages.length}`
@@ -844,21 +1629,31 @@ window.__ModuleLoader__.load({
           ? h('div', { className: 'dsh-wft-incomplete', role: 'status' },
             `${t('summary.incomplete')} ${missing.map(field => t(`field.${field}`)).join(t('list.sep'))}`)
           : null,
+        h('div', { className: 'dsh-wft-prompt-mode', 'data-wf-prompt-mode': mode },
+          h('span', { className: 'dsh-wft-prompt-mode-label' }, t('summary.promptMode')),
+          h('div', { className: 'dsh-wft-prompt-mode-tabs', role: 'group', 'aria-label': t('summary.promptMode') },
+            ...['full', 'short'].map(candidate => h('button', {
+              key: candidate, type: 'button',
+              className: `dsh-wft-prompt-mode-tab${mode === candidate ? ' is-selected' : ''}`,
+              onClick: () => onPromptModeChange?.(candidate),
+              'aria-pressed': mode === candidate ? 'true' : 'false',
+              'data-wf-prompt-mode-tab': candidate,
+            }, t(candidate === 'short' ? 'summary.promptShort' : 'summary.promptFull'))))),
         h('div', { className: 'dsh-wft-preview-head' },
-          h('span', { className: 'dsh-wft-preview-title' }, t('summary.preview')),
-          h('span', { className: 'dsh-wft-preview-meta' }, t('summary.previewMeta'))),
+          h('span', { className: 'dsh-wft-preview-title' }, t(mode === 'short' ? 'summary.shortPreview' : 'summary.preview')),
+          h('span', { className: 'dsh-wft-preview-meta' }, t(mode === 'short' ? 'summary.promptShortMeta' : 'summary.previewMeta'))),
         h('pre', {
           className: 'dsh-wft-prompt', tabIndex: 0, 'data-wf-prompt': '',
-          'aria-label': t('summary.preview'), 'aria-readonly': true,
+          'aria-label': t(mode === 'short' ? 'summary.shortPreview' : 'summary.preview'), 'aria-readonly': true,
         }, prompt),
         h('div', { className: 'dsh-wft-actions' },
           h('button', {
             type: 'button', onClick: onCopy, disabled: typeof prompt !== 'string' || prompt.length === 0,
             className: `dsh-wft-btn dsh-wft-btn-primary${copied ? ' dsh-wft-is-copied' : ''}`,
             'data-wf-copy': '', 'data-copied': copied ? 'true' : 'false',
-          }, h(copied ? CheckIcon : CopyIcon), t(copied ? 'action.copied' : 'action.copy')),
+          }, h(copied ? CheckIcon : CopyIcon), t(copied ? 'action.copied' : (mode === 'short' ? 'action.copyShort' : 'action.copy'))),
           h('button', {
-            type: 'button', onClick: onAdvance, disabled: readOnly || advancing || rollingBack || refreshing,
+            type: 'button', onClick: onAdvance, disabled: readOnly || advancing || rollingBack || refreshing || savingChecklist,
             title: readOnly ? t('state.readOnlyTitle') : undefined,
             className: 'dsh-wft-btn', 'data-wf-advance': '', 'aria-busy': advancing ? 'true' : undefined,
           }, advancing ? h('span', { className: 'dsh-wft-spinner dsh-wft-inline-spinner', 'aria-hidden': true }) : h(CheckIcon, { size: 14 }),
@@ -867,41 +1662,33 @@ window.__ModuleLoader__.load({
         h('p', { className: 'dsh-wft-hint' }, t('action.hint')))
     }
 
-    function Stepper({ t, state, onRollback, canRollback }) {
+    function Stepper({
+      t, state, onRollback, canRollback, expandedStages = {}, onToggleStage,
+      revision, savingChecklist = false, checklistBusy = false, editingChecklists = {},
+      readOnly = false, onChecklistToggle, onChecklistSave, onChecklistEditingChange,
+    }) {
       return h('section', { className: 'dsh-wft-section', 'aria-label': t('steps.title') },
         h('h3', { className: 'dsh-wft-section-title' }, t('steps.title')),
-        h('ol', { className: 'dsh-wft-steps' }, state.stages.map(stage => h('li', {
-          key: stage.id, className: `dsh-wft-step is-${stage.status}`,
-          'data-wf-stage': stage.id, 'data-wf-stage-status': stage.status,
-          'aria-current': stage.status === 'active' ? 'step' : undefined,
-        },
-        h('span', { className: `dsh-wft-marker is-${stage.status}`, 'aria-hidden': true },
-          stage.status === 'done' ? h(CheckIcon, { size: 14 }) : String(stage.index + 1)),
-        h('div', { className: 'dsh-wft-step-body' },
-          h('div', { className: 'dsh-wft-step-head' },
-            h('span', { className: 'dsh-wft-step-title' }, stage.title),
-            h(Badge, { t, status: stage.status })),
-          h('div', { className: 'dsh-wft-step-meta' },
-            h('span', { className: 'dsh-wft-step-id' }, stage.id),
-            h(RollbackButton, { t, stage, onRollback, canRollback })))))))
+        h('ol', { className: 'dsh-wft-steps' }, state.stages.map(stage => h(StageRow, {
+          key: stage.id, t, stage, expanded: expandedStages[stage.id] === true,
+          onToggleStage, savingChecklist, checklistBusy, readOnly,
+          editingChecklist: editingChecklists[stage.id] === true,
+          onChecklistToggle, onChecklistSave, onChecklistEditingChange, onRollback, canRollback,
+        }))))
     }
 
-    function BlockStepper({ t, state, onRollback, canRollback }) {
+    function BlockStepper({
+      t, state, onRollback, canRollback, expandedStages = {}, onToggleStage,
+      revision, savingChecklist = false, checklistBusy = false, editingChecklists = {},
+      readOnly = false, onChecklistToggle, onChecklistSave, onChecklistEditingChange,
+    }) {
       const stageById = new Map(state.stages.map(stage => [stage.id, stage]))
-      const renderStageRow = (stage) => h('li', {
-        key: stage.id, className: `dsh-wft-step is-${stage.status}`,
-        'data-wf-stage': stage.id, 'data-wf-stage-status': stage.status,
-        'aria-current': stage.status === 'active' ? 'step' : undefined,
-      },
-      h('span', { className: `dsh-wft-marker is-${stage.status}`, 'aria-hidden': true },
-        stage.status === 'done' ? h(CheckIcon, { size: 14 }) : String(stage.index + 1)),
-      h('div', { className: 'dsh-wft-step-body' },
-        h('div', { className: 'dsh-wft-step-head' },
-          h('span', { className: 'dsh-wft-step-title' }, stage.title),
-          h(Badge, { t, status: stage.status })),
-        h('div', { className: 'dsh-wft-step-meta' },
-          h('span', { className: 'dsh-wft-step-id' }, stage.id),
-          h(RollbackButton, { t, stage, onRollback, canRollback }))))
+      const renderStageRow = (stage) => h(StageRow, {
+        key: stage.id, t, stage, expanded: expandedStages[stage.id] === true,
+        onToggleStage, savingChecklist, checklistBusy, readOnly,
+        editingChecklist: editingChecklists[stage.id] === true,
+        onChecklistToggle, onChecklistSave, onChecklistEditingChange, onRollback, canRollback,
+      })
       return h('section', { className: 'dsh-wft-section', 'aria-label': t('steps.title') },
         h('h3', { className: 'dsh-wft-section-title' }, t('steps.title')),
         h('ol', { className: 'dsh-wft-steps' }, state.blocks.map(block => {
@@ -972,7 +1759,11 @@ window.__ModuleLoader__.load({
       const [copied, setCopied] = useState(false)
       const [advancing, setAdvancing] = useState(false)
       const [rollingBack, setRollingBack] = useState(false)
+      const [savingChecklist, setSavingChecklist] = useState(false)
       const [selectedStageId, setSelectedStageId] = useState(null)
+      const [expandedStages, setExpandedStages] = useState({})
+      const [editingChecklists, setEditingChecklists] = useState({})
+      const [promptMode, setPromptMode] = useState('full')
       const requestId = useRef(0)
 
       const callRpc = useCallback(async (method, args, signal) => {
@@ -1013,11 +1804,19 @@ window.__ModuleLoader__.load({
         setCopied(false)
         setAdvancing(false)
         setRollingBack(false)
+        setSavingChecklist(false)
         setSelectedStageId(null)
+        setExpandedStages({})
+        setEditingChecklists({})
+        setPromptMode('full')
         const controller = new AbortController()
         void load({ signal: controller.signal })
         return () => controller.abort()
       }, [load])
+
+      useEffect(() => {
+        setEditingChecklists(previous => pruneEditingChecklists(previous, snapshot))
+      }, [snapshot])
 
       useEffect(() => {
         if (!copied) return undefined
@@ -1026,9 +1825,9 @@ window.__ModuleLoader__.load({
       }, [copied])
 
       const onRefresh = useCallback(() => {
-        if (refreshing || advancing || rollingBack) return
+        if (refreshing || advancing || rollingBack || savingChecklist) return
         void load({ quiet: snapshot !== null })
-      }, [advancing, load, refreshing, rollingBack, snapshot])
+      }, [advancing, load, refreshing, rollingBack, savingChecklist, snapshot])
 
       const uiState = snapshot?.state ?? null
       const activeStages = resolveActiveStages(uiState)
@@ -1036,15 +1835,44 @@ window.__ModuleLoader__.load({
         ? selectedStageId
         : (activeStages[0]?.id ?? null)
       const selectedActive = activeStages.find(stage => stage.id === selectedActiveId)
-      const selectedPrompt = selectedActive === undefined
+      const selectedFullPrompt = selectedActive === undefined
         ? ''
         : promptForStage(snapshot, uiState, selectedActive.id)
-      const busy = advancing || rollingBack
+      const selectedShortPrompt = selectedActive === undefined
+        ? ''
+        : shortPromptForStage(snapshot, uiState, selectedActive.id)
+      const selectedPrompt = promptMode === 'short' ? selectedShortPrompt : selectedFullPrompt
+      const busy = advancing || rollingBack || savingChecklist
+      const checklistBusy = advancing || rollingBack || savingChecklist || refreshing
 
       const onSelectBranch = useCallback((stageId) => {
         setSelectedStageId(stageId)
         setCopied(false)
         setMessage(null)
+      }, [])
+
+      const onPromptModeChange = useCallback((mode) => {
+        if (mode !== 'full' && mode !== 'short') return
+        setPromptMode(mode)
+        setCopied(false)
+        setMessage(null)
+      }, [])
+
+      const onToggleStage = useCallback((stageId) => {
+        if (editingChecklists[stageId] === true) return
+        setExpandedStages(previous => ({ ...previous, [stageId]: previous[stageId] !== true }))
+      }, [editingChecklists])
+
+      const onChecklistEditingChange = useCallback((stageId, editing) => {
+        setEditingChecklists(previous => {
+          if (editing === true) {
+            return previous[stageId] === true ? previous : { ...previous, [stageId]: true }
+          }
+          if (previous[stageId] !== true) return previous
+          const next = { ...previous }
+          delete next[stageId]
+          return next
+        })
       }, [])
 
       const onCopy = useCallback(async () => {
@@ -1067,8 +1895,62 @@ window.__ModuleLoader__.load({
           : { kind: 'error', text: t('state.templateCopyFailed') })
       }, [t])
 
+      const onCopyParallelTemplate = useCallback(async () => {
+        const ok = await copyText(PARALLEL_TEMPLATE)
+        setCopied(false)
+        setMessage(ok
+          ? { kind: 'success', text: t('state.parallelTemplateCopied') }
+          : { kind: 'error', text: t('state.templateCopyFailed') })
+      }, [t])
+
+      const applyChecklist = useCallback(async (stageId, items) => {
+        if (snapshot === null || snapshot.status !== 'ready' || typeof stageId !== 'string' || stageId === ''
+          || advancing || rollingBack || savingChecklist || refreshing) return false
+        const id = ++requestId.current
+        setSavingChecklist(true)
+        setRefreshing(false)
+        setCopied(false)
+        setMessage(null)
+        try {
+          const result = await callRpc('setStageChecklist', {
+            sessionId, stageId, items, revision: snapshot.revision,
+          })
+          if (id !== requestId.current) return false
+          if (result.snapshot !== undefined) {
+            setSnapshot(result.snapshot)
+            setFatalError(null)
+          }
+          if (result.ok === true) {
+            const updatedStage = result.snapshot?.state?.stages?.find(stage => stage.id === stageId)
+            const counts = checklistCounts(checklistOf(updatedStage))
+            setMessage({ kind: 'success', text: `${t('checklist.saved')}${counts.done} / ${counts.total}` })
+            return true
+          }
+          setMessage({ kind: 'error', text: `${t('checklist.failed')}${result.message ?? ''}` })
+          return false
+        } catch (error) {
+          if (id !== requestId.current) return false
+          setMessage({ kind: 'error', text: `${t('checklist.failed')}${error instanceof Error ? error.message : String(error)}` })
+          return false
+        } finally {
+          if (id === requestId.current) setSavingChecklist(false)
+        }
+      }, [advancing, callRpc, refreshing, rollingBack, savingChecklist, sessionId, snapshot, t])
+
+      const onChecklistToggle = useCallback((stageId, index, checked) => {
+        const stage = snapshot?.state?.stages?.find(candidate => candidate.id === stageId)
+        if (stage === undefined || typeof index !== 'number') return Promise.resolve(false)
+        const items = toggleChecklistItem(checklistOf(stage), index, checked)
+        return applyChecklist(stageId, items)
+      }, [applyChecklist, snapshot])
+
+      const onChecklistSave = useCallback((stageId, items) => {
+        return applyChecklist(stageId, normalizeChecklistDraft(items))
+      }, [applyChecklist])
+
       const onAdvance = useCallback(async () => {
-        if (snapshot === null || snapshot.status !== 'ready' || selectedActive === undefined || advancing || rollingBack || refreshing) return
+        if (snapshot === null || snapshot.status !== 'ready' || selectedActive === undefined
+          || advancing || rollingBack || savingChecklist || refreshing) return
         const id = ++requestId.current
         setAdvancing(true)
         setRefreshing(false)
@@ -1094,11 +1976,11 @@ window.__ModuleLoader__.load({
         } finally {
           if (id === requestId.current) setAdvancing(false)
         }
-      }, [advancing, callRpc, refreshing, rollingBack, selectedActive, sessionId, snapshot, t])
+      }, [advancing, callRpc, refreshing, rollingBack, savingChecklist, selectedActive, sessionId, snapshot, t])
 
       const onRollback = useCallback(async (stageId) => {
         if (snapshot === null || snapshot.status !== 'ready' || typeof stageId !== 'string' || stageId === ''
-          || advancing || rollingBack || refreshing) return
+          || advancing || rollingBack || savingChecklist || refreshing) return
         const id = ++requestId.current
         setRollingBack(true)
         setRefreshing(false)
@@ -1124,7 +2006,7 @@ window.__ModuleLoader__.load({
         } finally {
           if (id === requestId.current) setRollingBack(false)
         }
-      }, [advancing, callRpc, refreshing, rollingBack, sessionId, snapshot, t])
+      }, [advancing, callRpc, refreshing, rollingBack, savingChecklist, sessionId, snapshot, t])
 
       const status = snapshot?.status ?? (fatalError !== null ? 'transport-error' : loading ? 'loading' : 'unknown')
       // Every transient block below keeps a stable key. Without keys, showing
@@ -1155,7 +2037,11 @@ window.__ModuleLoader__.load({
               h('button', {
                 type: 'button', className: 'dsh-wft-btn dsh-wft-btn-primary',
                 onClick: onCopyTemplate, 'data-wf-copy-template': '',
-              }, h(CopyIcon), t('state.copyTemplate')))))
+              }, h(CopyIcon), t('state.copyTemplate')),
+              h('button', {
+                type: 'button', className: 'dsh-wft-btn',
+                onClick: onCopyParallelTemplate, 'data-wf-copy-parallel-template': '',
+              }, h(CopyIcon), t('state.copyParallelTemplate')))))
         } else if (snapshot.status === 'error' || snapshot.state === null) {
           content.push(h('div', { key: 'error', className: 'dsh-wft-empty', role: 'alert', 'data-wf-error': '' },
             h('div', { className: 'dsh-wft-empty-art' }, h(AlertIcon, { size: 27 })),
@@ -1180,14 +2066,25 @@ window.__ModuleLoader__.load({
             h('div', { className: 'dsh-wft-meter-track', role: 'progressbar', 'aria-label': t('summary.doneLabel'), 'aria-valuemin': 0, 'aria-valuemax': state.counts.total, 'aria-valuenow': state.counts.done },
               h('div', { className: 'dsh-wft-meter-fill', style: { width: `${percent}%` } }))))
           content.push(state.version === 2 && Array.isArray(state.blocks)
-            ? h(BlockStepper, { key: 'steps', t, state, onRollback, canRollback: snapshot.status === 'ready' && !busy && !refreshing })
-            : h(Stepper, { key: 'steps', t, state, onRollback, canRollback: snapshot.status === 'ready' && !busy && !refreshing }))
+            ? h(BlockStepper, {
+              key: 'steps', t, state, onRollback, canRollback: snapshot.status === 'ready' && !busy && !refreshing,
+              expandedStages, onToggleStage, revision: snapshot.revision, savingChecklist, checklistBusy,
+              editingChecklists, readOnly: snapshot.status !== 'ready',
+              onChecklistToggle, onChecklistSave, onChecklistEditingChange,
+            })
+            : h(Stepper, {
+              key: 'steps', t, state, onRollback, canRollback: snapshot.status === 'ready' && !busy && !refreshing,
+              expandedStages, onToggleStage, revision: snapshot.revision, savingChecklist, checklistBusy,
+              editingChecklists, readOnly: snapshot.status !== 'ready',
+              onChecklistToggle, onChecklistSave, onChecklistEditingChange,
+            }))
           content.push(h(BranchSwitcher, {
             key: 'branches', t, activeStages, selectedId: selectedActiveId, onSelect: onSelectBranch,
           }))
           content.push(h(CurrentStage, {
             key: 'current', t, snapshot, active: selectedActive, prompt: selectedPrompt,
-            copied, advancing, rollingBack, refreshing, onCopy, onAdvance,
+            promptMode, copied, advancing, rollingBack, refreshing, savingChecklist,
+            onCopy, onAdvance, onPromptModeChange,
           }))
           content.push(h(Notes, { key: 'notes', t, notes: state.notes }))
           content.push(h('div', { key: 'footer', className: 'dsh-wft-footer' }, h(ShieldIcon), h('span', null, t('footer'))))
@@ -1207,9 +2104,11 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'locale', 'sidebarRightTabs', 'connection'],
       _internals: {
-        advanceActionKey, transitionNotice, rollbackNotice, isCompleteState, resolveActiveStages, promptForStage,
-        components: { Stepper, BlockStepper, BranchSwitcher, CurrentStage },
-        STARTER_TEMPLATE, messages: { zh, en },
+        advanceActionKey, transitionNotice, rollbackNotice, isCompleteState, resolveActiveStages,
+        promptForStage, shortPromptForStage, checklistOf, checklistCounts, toggleChecklistItem,
+        moveChecklistItem, normalizeChecklistDraft, toChecklistDraft, checklistSignature, pruneEditingChecklists,
+        components: { Stepper, BlockStepper, BranchSwitcher, CurrentStage, ChecklistRows, ChecklistEditor, StageRow },
+        STARTER_TEMPLATE, PARALLEL_TEMPLATE, messages: { zh, en },
       },
       apply(ctx) {
         const t = ctx.locale.bind(NS)

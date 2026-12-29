@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import vm from 'node:vm'
 import { advanceWorkflowText, parseWorkflow } from '../lib/workflow.js'
 
-function loadClientPlugin() {
+function loadClientPluginWith(ReactStub) {
   const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
   let registration
   const sandbox = {
@@ -13,7 +13,14 @@ function loadClientPlugin() {
   vm.runInNewContext(source, sandbox, { filename: 'client.js' })
   const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
   assert.equal(registration.id, manifest.name)
-  const ReactStub = {
+  return registration.factory(name => {
+    assert.equal(name, 'react')
+    return ReactStub
+  })
+}
+
+function loadClientPlugin() {
+  return loadClientPluginWith({
     createElement(type, props, ...children) {
       return {
         type,
@@ -25,11 +32,111 @@ function loadClientPlugin() {
     useEffect() {},
     useRef() { return { current: 0 } },
     useState(value) { return [value, () => {}] },
-  }
-  return registration.factory(name => {
-    assert.equal(name, 'react')
-    return ReactStub
   })
+}
+
+function createHooksRuntime() {
+  let hooks = []
+  let cursor = 0
+  let pendingEffects = []
+  let rootComponent = null
+  let rootProps = null
+  let rootTree = null
+  let busy = false
+  let needsRender = false
+
+  const scheduleRender = () => {
+    if (busy) {
+      needsRender = true
+      return
+    }
+    renderNow()
+  }
+
+  const renderNow = () => {
+    if (rootComponent === null) return
+    busy = true
+    do {
+      needsRender = false
+      cursor = 0
+      pendingEffects = []
+      rootTree = rootComponent(rootProps)
+      const effects = pendingEffects
+      pendingEffects = []
+      for (const effect of effects) effect()
+    } while (needsRender)
+    busy = false
+  }
+
+  const React = {
+    createElement(type, props, ...children) {
+      return {
+        type,
+        props: props ?? {},
+        children: children.flat(Infinity).filter(child => child !== null && child !== undefined && child !== false),
+      }
+    },
+    useState(initial) {
+      const index = cursor++
+      if (hooks[index] === undefined) {
+        hooks[index] = { value: typeof initial === 'function' ? initial() : initial }
+      }
+      const hook = hooks[index]
+      return [hook.value, next => {
+        const value = typeof next === 'function' ? next(hook.value) : next
+        if (Object.is(value, hook.value)) return
+        hook.value = value
+        scheduleRender()
+      }]
+    },
+    useEffect(effect, deps) {
+      const index = cursor++
+      const previous = hooks[index]
+      const changed = previous === undefined
+        || deps === undefined
+        || deps.length !== previous.deps.length
+        || deps.some((value, depIndex) => !Object.is(value, previous.deps[depIndex]))
+      if (!changed) return
+      hooks[index] = { deps: deps === undefined ? null : deps }
+      pendingEffects.push(effect)
+    },
+    useRef(initial) {
+      const index = cursor++
+      if (hooks[index] === undefined) hooks[index] = { current: initial }
+      return hooks[index]
+    },
+    useCallback(callback, deps) {
+      const index = cursor++
+      const previous = hooks[index]
+      if (previous !== undefined && deps !== undefined
+        && deps.length === previous.deps.length
+        && deps.every((value, depIndex) => Object.is(value, previous.deps[depIndex]))) {
+        return previous.callback
+      }
+      hooks[index] = { callback, deps }
+      return callback
+    },
+  }
+
+  return {
+    React,
+    mount(component, props) {
+      rootComponent = component
+      rootProps = props
+      hooks = []
+      cursor = 0
+      busy = false
+      needsRender = false
+      renderNow()
+      return {
+        getTree: () => rootTree,
+        setProps(next) {
+          rootProps = next
+          renderNow()
+        },
+      }
+    },
+  }
 }
 
 const zh = {
@@ -53,7 +160,9 @@ const en = {
 const plugin = loadClientPlugin()
 const {
   advanceActionKey, transitionNotice, rollbackNotice, isCompleteState, resolveActiveStages, promptForStage,
-  components, STARTER_TEMPLATE, messages,
+  shortPromptForStage, checklistOf, checklistCounts, toggleChecklistItem, moveChecklistItem,
+  normalizeChecklistDraft, toChecklistDraft, checklistSignature, pruneEditingChecklists,
+  components, STARTER_TEMPLATE, PARALLEL_TEMPLATE, messages,
 } = plugin._internals
 
 function expandTree(node) {
@@ -80,6 +189,7 @@ function textContent(node) {
   if (node === null || node === undefined || typeof node !== 'object') return ''
   return (node.children ?? []).map(textContent).join('')
 }
+const plain = value => JSON.parse(JSON.stringify(value))
 const state = (statuses, activeIndex) => ({
   stages: statuses.map((status, index) => ({ id: `s${index}`, title: `阶段${index}`, status, index })),
   counts: {
@@ -144,13 +254,64 @@ test('the missing-file starter template copied by the panel is itself a valid th
   assert.deepEqual(parsed.stages.map(stage => stage.status), ['active', 'pending', 'pending'])
   assert.equal(parsed.warnings.length, 0)
   assert.equal(parsed.notes.length, 2)
+  assert.deepEqual(parsed.stages[0].checklist, [
+    { text: '梳理模块、边界与依赖方向', checked: false },
+    { text: '整理待定项并提交用户评审', checked: false },
+    { text: '起草架构图、接口职责清单与实施顺序', checked: false },
+    { text: '根据审核结论修订并冻结方案', checked: false },
+  ])
   assert.equal(messages.zh['state.templateCopyFailed'], '复制模板失败，请重试；也可以检查浏览器剪贴板权限。')
   assert.equal(messages.en['state.templateCopyFailed'], 'Could not copy the template. Try again, or check the browser clipboard permission.')
   assert.notEqual(messages.zh['state.templateCopyFailed'], messages.zh['action.copyFailed'])
   assert.notEqual(messages.en['state.templateCopyFailed'], messages.en['action.copyFailed'])
   for (const stage of parsed.stages) {
     for (const field of ['goal', 'boundary', 'outputs', 'acceptance']) assert.notEqual(stage[field], '')
+    assert.ok(stage.checklist.length >= 4)
   }
+})
+
+test('the parallel-task example is a valid detailed version 2 workflow with branch checklists', () => {
+  const parsed = parseWorkflow(PARALLEL_TEMPLATE)
+  assert.equal(parsed.version, 2)
+  assert.equal(parsed.project, '并行任务示例')
+  assert.equal(parsed.warnings.length, 0)
+  assert.deepEqual(parsed.stages.map(stage => stage.id), [
+    'foundation',
+    'backend-api',
+    'backend-core',
+    'frontend-flow',
+    'frontend-integration',
+    'docs-guide',
+    'docs-example',
+    'integration',
+    'acceptance',
+  ])
+  assert.deepEqual(parsed.stages.map(stage => stage.status), [
+    'active', 'pending', 'pending', 'pending', 'pending', 'pending', 'pending', 'pending', 'pending',
+  ])
+  const group = parsed.blocks.find(block => block.type === 'parallel')
+  assert.equal(group.id, 'delivery')
+  assert.deepEqual(group.branches.map(branch => branch.id), ['backend', 'frontend', 'docs'])
+  assert.deepEqual(group.branches.map(branch => branch.stageIds.length), [2, 2, 2])
+  for (const stage of parsed.stages) {
+    for (const field of ['goal', 'boundary', 'outputs', 'acceptance']) assert.notEqual(stage[field], '')
+    assert.ok(stage.checklist.length >= 3)
+  }
+  assert.notEqual(messages.zh['state.copyParallelTemplate'], messages.en['state.copyParallelTemplate'])
+  assert.match(messages.zh['state.parallelTemplateCopied'], /并行任务示例已复制/)
+  assert.match(messages.en['state.parallelTemplateCopied'], /Parallel-task example copied/)
+})
+
+test('the missing-file state offers separate three-stage and parallel copy actions', () => {
+  const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  assert.match(source, /copyText\(STARTER_TEMPLATE\)/)
+  assert.match(source, /copyText\(PARALLEL_TEMPLATE\)/)
+  assert.match(source, /onClick: onCopyParallelTemplate, 'data-wf-copy-parallel-template': ''/)
+  assert.match(source, /onClick: onCopyTemplate, 'data-wf-copy-template': ''/)
+  assert.match(messages.zh['state.copyTemplate'], /三阶段模板/)
+  assert.match(messages.zh['state.copyParallelTemplate'], /并行任务示例/)
+  assert.match(messages.en['state.copyTemplate'], /three-stage template/)
+  assert.match(messages.en['state.copyParallelTemplate'], /parallel-task example/)
 })
 
 const UI_V2 = `---
@@ -405,4 +566,307 @@ test('dynamic panel content keeps stable keys so notice changes cannot remount t
   for (const key of ['notice-message', 'notice-fallback', 'meter', 'steps', 'branches', 'current', 'notes', 'footer']) {
     assert.match(source, new RegExp(`key: '${key}'`), `missing stable key: ${key}`)
   }
+})
+
+test('short prompts use branch-specific snapshots and checklist helpers stay independent', () => {
+  const afterA = advanceWorkflowText(UI_V2_START, { expectedStageId: 'A' })
+  const snapshot = {
+    prompts: { B1: 'prompt-B1', B2: 'prompt-B2' },
+    prompt: 'prompt-B1',
+    shortPrompts: { B1: 'short-B1', B2: 'short-B2' },
+    shortPrompt: 'short-B1',
+  }
+  assert.equal(promptForStage(snapshot, afterA.state, 'B1'), 'prompt-B1')
+  assert.equal(shortPromptForStage(snapshot, afterA.state, 'B1'), 'short-B1')
+  assert.equal(shortPromptForStage(snapshot, afterA.state, 'B2'), 'short-B2')
+  assert.equal(shortPromptForStage(snapshot, afterA.state, 'C1'), '')
+  assert.equal(shortPromptForStage({ shortPrompt: 'legacy' }, { activeStageId: 'B1' }, 'B1'), 'legacy')
+
+  const items = [{ text: '第一步', checked: false }, { text: '第二步', checked: true }]
+  assert.deepEqual(plain(toggleChecklistItem(items, 0, true)), [
+    { text: '第一步', checked: true },
+    { text: '第二步', checked: true },
+  ])
+  assert.deepEqual(items[0], { text: '第一步', checked: false })
+  assert.deepEqual(plain(moveChecklistItem(items, 0, 1)), [
+    { text: '第二步', checked: true },
+    { text: '第一步', checked: false },
+  ])
+  assert.deepEqual(plain(normalizeChecklistDraft([
+    { text: '  ', checked: true },
+    { text: ' 新步骤 ', checked: true },
+    { text: '待办', checked: false },
+  ])), [{ text: '新步骤', checked: true }, { text: '待办', checked: false }])
+  assert.deepEqual(plain(checklistOf({ checklist: [{ text: 'x', checked: 1 }, null] })), [{ text: 'x', checked: false }])
+  assert.deepEqual(plain(checklistCounts(items)), { total: 2, done: 1 })
+})
+
+test('expanded stages render checklist checkboxes, progress and edit entry; read-only mode disables editing', () => {
+  const t = key => messages.zh[key] ?? key
+  const parsed = parseWorkflow(STARTER_TEMPLATE)
+  const toggledStages = []
+  const toggledItems = []
+  const tree = expandTree(components.Stepper({
+    t,
+    state: parsed,
+    expandedStages: { plan: true },
+    onToggleStage: id => toggledStages.push(id),
+    revision: 'rev-1',
+    onChecklistToggle: (...args) => toggledItems.push(args),
+    onChecklistSave: async () => true,
+    onChecklistEdit: () => {},
+  }))
+  const toggles = collectElements(tree, node => node.props?.['data-wf-checklist-toggle'] !== undefined)
+  assert.deepEqual(toggles.map(node => node.props['data-wf-checklist-toggle']), ['plan', 'build', 'verify'])
+  assert.equal(toggles[0].props['aria-expanded'], 'true')
+  assert.equal(toggles[1].props['aria-expanded'], 'false')
+  toggles[1].props.onClick()
+  assert.deepEqual(toggledStages, ['build'])
+  const panels = collectElements(tree, node => node.props?.['data-wf-checklist-panel'] !== undefined)
+  assert.deepEqual(panels.map(node => node.props['data-wf-checklist-panel']), ['plan'])
+  const checks = collectElements(tree, node => node.props?.['data-wf-checklist-check'] !== undefined)
+  assert.equal(checks.length, parsed.stages[0].checklist.length)
+  assert.equal(checks[0].props.checked, false)
+  assert.equal(checks[0].props['aria-label'], '小步骤 1: 梳理模块、边界与依赖方向')
+  checks[0].props.onChange()
+  assert.deepEqual(toggledItems, [['plan', 0, true]])
+  const editButtons = collectElements(tree, node => node.props?.['data-wf-checklist-edit'] !== undefined)
+  assert.equal(editButtons[0].props['data-wf-checklist-edit'], 'plan')
+  assert.match(textContent(tree), /梳理模块、边界与依赖方向/)
+  assert.match(textContent(tree), new RegExp(`0 / ${parsed.stages[0].checklist.length}`))
+  assert.match(textContent(tree), /小步骤只记录当前大步骤内的进展/)
+
+  const readOnlyTree = expandTree(components.Stepper({
+    t, state: parsed, expandedStages: { plan: true }, revision: 'rev-1', readOnly: true,
+  }))
+  const readOnlyChecks = collectElements(readOnlyTree, node => node.props?.['data-wf-checklist-check'] !== undefined)
+  assert.ok(readOnlyChecks.length === parsed.stages[0].checklist.length
+    && readOnlyChecks.every(node => node.props.disabled === true))
+  assert.equal(collectElements(readOnlyTree, node => node.props?.['data-wf-checklist-edit'] !== undefined).length, 0)
+  assert.match(textContent(readOnlyTree), /只读模式下不能修改小步骤/)
+})
+
+test('checklist edit rows expose add, edit, reorder, remove, save and cancel callbacks', () => {
+  const t = key => messages.zh[key] ?? key
+  const events = []
+  const draft = [
+    { text: '第一步', checked: false, uid: 'row-a' },
+    { text: '第二步', checked: true, uid: 'row-b' },
+  ]
+  const tree = expandTree(components.ChecklistRows({
+    t,
+    stage: { id: 's1' },
+    items: draft,
+    editing: true,
+    draft,
+    onDraftChange: (index, patch) => events.push(['draft', index, patch]),
+    onAdd: () => events.push(['add']),
+    onRemove: index => events.push(['remove', index]),
+    onMove: (index, delta) => events.push(['move', index, delta]),
+    onSave: () => events.push(['save']),
+    onCancel: () => events.push(['cancel']),
+    onToggle: () => events.push(['toggle']),
+  }))
+  const inputs = collectElements(tree, node => node.props?.['data-wf-checklist-input'] !== undefined)
+  assert.deepEqual(inputs.map(node => node.props.value), ['第一步', '第二步'])
+  const editRows = collectElements(tree, node => node.props?.['data-wf-checklist-edit-row'] !== undefined)
+  assert.deepEqual(editRows.map(node => node.props.key), ['row-a', 'row-b'])
+  assert.equal(inputs[0].props.autoFocus, true)
+  assert.equal(inputs[0].props['aria-label'], '小步骤 1: 第一步')
+  inputs[0].props.onChange({ target: { value: '第一步改' } })
+  assert.deepEqual(plain(events.at(-1)), ['draft', 0, { text: '第一步改' }])
+  const checks = collectElements(tree, node => node.props?.['data-wf-checklist-edit-check'] !== undefined)
+  assert.equal(checks[0].props['aria-label'], '小步骤 1: 第一步')
+  checks[0].props.onChange()
+  assert.deepEqual(plain(events.at(-1)), ['draft', 0, { checked: true }])
+  const add = collectElements(tree, node => node.props?.['data-wf-checklist-add'] !== undefined)[0]
+  add.props.onClick()
+  assert.deepEqual(events.at(-1), ['add'])
+  const remove = collectElements(tree, node => node.props?.['data-wf-checklist-remove'] !== undefined)[1]
+  remove.props.onClick()
+  assert.deepEqual(events.at(-1), ['remove', 1])
+  const [up0, up1] = collectElements(tree, node => node.props?.['data-wf-checklist-move-up'] !== undefined)
+  assert.equal(up0.props.disabled, true)
+  up1.props.onClick()
+  assert.deepEqual(events.at(-1), ['move', 1, -1])
+  const [, down1] = collectElements(tree, node => node.props?.['data-wf-checklist-move-down'] !== undefined)
+  assert.equal(down1.props.disabled, true)
+  const save = collectElements(tree, node => node.props?.['data-wf-checklist-save'] !== undefined)[0]
+  save.props.onClick()
+  assert.deepEqual(events.at(-1), ['save'])
+  const cancel = collectElements(tree, node => node.props?.['data-wf-checklist-cancel'] !== undefined)[0]
+  cancel.props.onClick()
+  assert.deepEqual(events.at(-1), ['cancel'])
+})
+
+test('current-stage card switches between full and short prompts and copies the selected version', () => {
+  const t = key => messages.zh[key] ?? key
+  const afterA = advanceWorkflowText(UI_V2_START, { expectedStageId: 'A' })
+  const b2 = afterA.state.stages.find(stage => stage.id === 'B2')
+  const modes = []
+  const card = expandTree(components.CurrentStage({
+    t,
+    snapshot: {
+      status: 'ready',
+      state: afterA.state,
+      prompts: { B2: '完整提示词内容' },
+      shortPrompts: { B2: '简短提示词内容' },
+    },
+    active: b2,
+    prompt: '简短提示词内容',
+    promptMode: 'short',
+    copied: false,
+    advancing: false,
+    rollingBack: false,
+    refreshing: false,
+    savingChecklist: false,
+    onCopy() {},
+    onAdvance() {},
+    onPromptModeChange: mode => modes.push(mode),
+  }))
+  const tabs = collectElements(card, node => node.props?.['data-wf-prompt-mode-tab'] !== undefined)
+  assert.deepEqual(tabs.map(node => node.props['data-wf-prompt-mode-tab']), ['full', 'short'])
+  assert.equal(tabs[0].props['aria-pressed'], 'false')
+  assert.equal(tabs[1].props['aria-pressed'], 'true')
+  tabs[0].props.onClick()
+  assert.deepEqual(modes, ['full'])
+  const [copy] = collectElements(card, node => node.props?.['data-wf-copy'] !== undefined)
+  assert.equal(textContent(copy), '复制简短提示词')
+  const [prompt] = collectElements(card, node => node.props?.['data-wf-prompt'] !== undefined)
+  assert.equal(textContent(prompt), '简短提示词内容')
+  assert.match(textContent(card), /简短提示词预览/)
+  assert.match(textContent(card), /只给下一步/)
+})
+
+test('panel checklist mutations send the complete list with the displayed revision', () => {
+  const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  assert.match(source, /callRpc\('setStageChecklist', \{[\s\S]*?sessionId, stageId, items, revision: snapshot\.revision/)
+  assert.match(source, /toggleChecklistItem\(checklistOf\(stage\), index, checked\)/)
+  assert.match(source, /normalizeChecklistDraft\(items\)/)
+  assert.match(source, /const busy = advancing \|\| rollingBack \|\| savingChecklist/)
+})
+
+test('checklist drafts keep stable uids through moves and drop them when saving', () => {
+  const items = [{ text: '第一步', checked: false }, { text: '第二步', checked: true }]
+  const draft = toChecklistDraft(items)
+  assert.equal(typeof draft[0].uid, 'string')
+  assert.notEqual(draft[0].uid, draft[1].uid)
+  assert.equal(checklistSignature(draft), checklistSignature(items))
+  const moved = moveChecklistItem(draft, 0, 1)
+  assert.deepEqual(plain(moved.map(item => item.uid)), [draft[1].uid, draft[0].uid])
+  const saved = normalizeChecklistDraft(moved)
+  assert.deepEqual(plain(saved), [
+    { text: '第二步', checked: true },
+    { text: '第一步', checked: false },
+  ])
+  assert.equal(Object.hasOwn(saved[0], 'uid'), false)
+  const ready = { status: 'ready', state: { stages: [{ id: 'a' }] } }
+  const same = { a: true }
+  assert.equal(pruneEditingChecklists(same, ready), same)
+  assert.deepEqual(plain(pruneEditingChecklists({ a: true, b: true }, ready)), { a: true })
+  assert.deepEqual(plain(pruneEditingChecklists({ a: true }, { status: 'missing', state: null })), {})
+})
+
+test('busy checklist controls are disabled and editing stages cannot be collapsed', () => {
+  const t = key => messages.zh[key] ?? key
+  const parsed = parseWorkflow(STARTER_TEMPLATE)
+  const tree = expandTree(components.Stepper({
+    t, state: parsed, expandedStages: { plan: true, build: true },
+    checklistBusy: true, editingChecklists: { build: true },
+    onToggleStage() {}, onRollback() {}, revision: 'rev',
+  }))
+  const toggles = collectElements(tree, node => node.props?.['data-wf-checklist-toggle'] !== undefined)
+  assert.equal(toggles[0].props.disabled, false)
+  assert.equal(toggles[1].props.disabled, true)
+  assert.equal(toggles[1].props.title, '正在编辑小步骤，请先保存或取消')
+  const checks = collectElements(tree, node => node.props?.['data-wf-checklist-check'] !== undefined)
+  assert.equal(checks.length, parsed.stages[0].checklist.length + parsed.stages[1].checklist.length)
+  assert.ok(checks.every(node => node.props.disabled === true))
+  const actions = collectElements(tree, node => node.props?.['data-wf-checklist-edit'] !== undefined)
+  assert.ok(actions.length >= 1 && actions.every(node => node.props.disabled === true))
+})
+
+test('draft survives unrelated revisions, flags same-stage conflicts, and reloads only on cancel', async () => {
+  const runtime = createHooksRuntime()
+  const pluginWithHooks = loadClientPluginWith(runtime.React)
+  const t = key => pluginWithHooks._internals.messages.zh[key] ?? key
+  const editingEvents = []
+  let saves = 0
+  const baseProps = {
+    t,
+    stage: { id: 's1', title: '阶段一' },
+    items: [{ text: 'A', checked: false }, { text: 'B', checked: true }],
+    revision: 'r1',
+    readOnly: false,
+    busy: false,
+    saving: false,
+    onSave: async () => { saves += 1; return true },
+    onEditingChange: (stageId, editing) => editingEvents.push([stageId, editing]),
+    onToggle() {},
+  }
+  const mounted = runtime.mount(pluginWithHooks._internals.components.ChecklistEditor, baseProps)
+  let tree = expandTree(mounted.getTree())
+  collectElements(tree, node => node.props?.['data-wf-checklist-edit'] !== undefined)[0].props.onClick()
+  tree = expandTree(mounted.getTree())
+  assert.deepEqual(editingEvents.at(-1), ['s1', true])
+  const rowsBeforeMove = collectElements(tree, node => node.props?.['data-wf-checklist-edit-row'] !== undefined)
+  const keysBeforeMove = plain(rowsBeforeMove.map(row => row.props.key))
+  collectElements(tree, node => node.props?.['data-wf-checklist-move-up'] !== undefined)[1].props.onClick()
+  tree = expandTree(mounted.getTree())
+  const rowsAfterMove = collectElements(tree, node => node.props?.['data-wf-checklist-edit-row'] !== undefined)
+  assert.deepEqual(plain(rowsAfterMove.map(row => row.props.key)), [keysBeforeMove[1], keysBeforeMove[0]])
+  let inputs = collectElements(tree, node => node.props?.['data-wf-checklist-input'] !== undefined)
+  assert.deepEqual(plain(inputs.map(input => input.props.value)), ['B', 'A'])
+  inputs[1].props.onChange({ target: { value: 'A草稿' } })
+  tree = expandTree(mounted.getTree())
+  inputs = collectElements(tree, node => node.props?.['data-wf-checklist-input'] !== undefined)
+  assert.equal(inputs[1].props.value, 'A草稿')
+
+  mounted.setProps({ ...baseProps, revision: 'r2' })
+  tree = expandTree(mounted.getTree())
+  inputs = collectElements(tree, node => node.props?.['data-wf-checklist-input'] !== undefined)
+  assert.equal(inputs[1].props.value, 'A草稿')
+  assert.equal(collectElements(tree, node => node.props?.['data-wf-checklist-conflict'] !== undefined).length, 0)
+
+  mounted.setProps({
+    ...baseProps,
+    revision: 'r3',
+    items: [{ text: 'A外部', checked: false }, { text: 'B', checked: true }],
+  })
+  tree = expandTree(mounted.getTree())
+  inputs = collectElements(tree, node => node.props?.['data-wf-checklist-input'] !== undefined)
+  assert.equal(inputs[1].props.value, 'A草稿')
+  assert.equal(collectElements(tree, node => node.props?.['data-wf-checklist-conflict'] !== undefined).length, 1)
+  const conflictSave = collectElements(tree, node => node.props?.['data-wf-checklist-save'] !== undefined)[0]
+  assert.equal(conflictSave.props.disabled, true)
+  conflictSave.props.onClick()
+  assert.equal(saves, 0)
+
+  const cancel = collectElements(tree, node => node.props?.['data-wf-checklist-cancel'] !== undefined)[0]
+  cancel.props.onClick()
+  tree = expandTree(mounted.getTree())
+  assert.equal(editingEvents.at(-1)[1], false)
+  assert.match(textContent(tree), /A外部/)
+
+  collectElements(tree, node => node.props?.['data-wf-checklist-edit'] !== undefined)[0].props.onClick()
+  tree = expandTree(mounted.getTree())
+  collectElements(tree, node => node.props?.['data-wf-checklist-save'] !== undefined)[0].props.onClick()
+  await new Promise(resolve => setTimeout(resolve, 0))
+  tree = expandTree(mounted.getTree())
+  assert.equal(saves, 1)
+  assert.equal(editingEvents.at(-1)[1], false)
+  assert.match(textContent(tree), /A外部/)
+
+  collectElements(tree, node => node.props?.['data-wf-checklist-edit'] !== undefined)[0].props.onClick()
+  mounted.setProps({
+    ...baseProps,
+    revision: 'r4',
+    readOnly: true,
+    items: [{ text: 'A外部', checked: false }, { text: 'B', checked: true }],
+  })
+  tree = expandTree(mounted.getTree())
+  assert.equal(editingEvents.at(-1)[1], false)
+  assert.equal(collectElements(tree, node => node.props?.['data-wf-checklist-edit'] !== undefined).length, 0)
+  const readOnlyChecks = collectElements(tree, node => node.props?.['data-wf-checklist-check'] !== undefined)
+  assert.ok(readOnlyChecks.length > 0 && readOnlyChecks.every(check => check.props.disabled === true))
 })
