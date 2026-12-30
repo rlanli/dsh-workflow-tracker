@@ -3,6 +3,7 @@
       name: 'dsh-workflow-tracker'
       config:
         workflowFile: WORKFLOW.md
+        historyLimit: 10
     - id: preset-workflow-copilot
       name: '@deepseek-ai/dsh-agent-preset'
       config:

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, test } from 'node:test'
 import { normalizeWorkflowFile, WorkflowTrackerService } from '../lib/service.js'
-import { revisionOf } from '../lib/workflow.js'
+import { MAX_WORKFLOW_BYTES, revisionOf } from '../lib/workflow.js'
 
 const cleanup = []
 afterEach(async () => {
@@ -96,6 +96,99 @@ test('invalid config is reported as a snapshot error and never writes outside th
     assert.equal(snapshot.error.code, 'INVALID_CONFIG_PATH')
     assert.equal(await readFile(target, 'utf8'), SOURCE)
   }
+})
+
+test('getSource returns exact raw text for a read-only error snapshot without putting source in getState', async () => {
+  const broken = SOURCE.replace('stages:', 'stages: [')
+  const { ctx, session, target } = await fixture(broken)
+  const service = new WorkflowTrackerService(ctx)
+  const snapshot = await service.getState(session.id)
+  assert.equal(snapshot.status, 'error')
+  assert.equal(Object.hasOwn(snapshot, 'source'), false)
+
+  const raw = await service.getSource(session.id)
+  assert.equal(raw.ok, true)
+  assert.equal(raw.exists, true)
+  assert.equal(raw.workflowFile, 'WORKFLOW.md')
+  assert.equal(raw.source, broken)
+  assert.equal(raw.revision, revisionOf(broken))
+  assert.equal(raw.snapshot.status, 'error')
+  assert.equal(raw.snapshot.revision, revisionOf(broken))
+
+  const repaired = await service.saveSource(session.id, SOURCE, raw.revision)
+  assert.equal(repaired.ok, true)
+  assert.equal(repaired.snapshot.status, 'ready')
+  assert.equal(await readFile(target, 'utf8'), SOURCE)
+})
+
+test('saveSource writes the complete edited source verbatim, preserving BOM and CRLF', async () => {
+  const crlf = `\uFEFF${SOURCE.replace(/\n/g, '\r\n')}`
+  const { ctx, session, target } = await fixture(crlf)
+  const service = new WorkflowTrackerService(ctx)
+  const raw = await service.getSource(session.id)
+  assert.equal(raw.source, crlf)
+  const edited = crlf.replace('目标一', '目标一（已编辑）')
+  const saved = await service.saveSource(session.id, edited, raw.revision)
+  assert.equal(saved.ok, true)
+  assert.equal(saved.snapshot.status, 'ready')
+  assert.equal(saved.source, edited)
+  assert.equal(saved.revision, revisionOf(edited))
+  assert.equal(await readFile(target, 'utf8'), edited)
+})
+
+test('saveSource creates a missing file only with a null revision and rejects stale saves', async () => {
+  const missingFixture = await fixture(null)
+  const createService = new WorkflowTrackerService(missingFixture.ctx)
+  const missing = await createService.getSource(missingFixture.session.id)
+  assert.equal(missing.ok, true)
+  assert.equal(missing.exists, false)
+  assert.equal(missing.source, '')
+  assert.equal(missing.revision, null)
+
+  const created = await createService.saveSource(missingFixture.session.id, SOURCE, null)
+  assert.equal(created.ok, true)
+  assert.equal(created.snapshot.status, 'ready')
+  assert.equal(await readFile(missingFixture.target, 'utf8'), SOURCE)
+  const secondCreate = await createService.saveSource(
+    missingFixture.session.id,
+    SOURCE.replace('服务测试', '不应覆盖'),
+    null,
+  )
+  assert.equal(secondCreate.ok, false)
+  assert.equal(secondCreate.code, 'STALE_REVISION')
+  assert.equal(await readFile(missingFixture.target, 'utf8'), SOURCE)
+
+  const { ctx, session, target } = await fixture()
+  const service = new WorkflowTrackerService(ctx)
+  const before = await service.getSource(session.id)
+  const external = SOURCE.replace('服务测试', '外部修改')
+  await writeFile(target, external, 'utf8')
+  const stale = await service.saveSource(session.id, SOURCE, before.revision)
+  assert.equal(stale.ok, false)
+  assert.equal(stale.code, 'STALE_REVISION')
+  assert.equal(stale.snapshot.status, 'ready')
+  assert.equal(await readFile(target, 'utf8'), external)
+})
+
+test('saveSource rejects invalid input and oversized content before touching the file', async () => {
+  const { ctx, session, target } = await fixture()
+  const service = new WorkflowTrackerService(ctx)
+  for (const source of [null, 42, undefined]) {
+    const result = await service.saveSource(session.id, source, revisionOf(SOURCE))
+    assert.equal(result.ok, false)
+    assert.equal(result.code, 'INVALID_REQUEST')
+  }
+  for (const revision of [undefined, '']) {
+    const result = await service.saveSource(session.id, SOURCE, revision)
+    assert.equal(result.ok, false)
+    assert.equal(result.code, 'INVALID_REQUEST')
+  }
+  const oversized = await service.saveSource(
+    session.id, 'x'.repeat(MAX_WORKFLOW_BYTES + 1), revisionOf(SOURCE),
+  )
+  assert.equal(oversized.ok, false)
+  assert.equal(oversized.code, 'WORKFLOW_TOO_LARGE')
+  assert.equal(await readFile(target, 'utf8'), SOURCE)
 })
 
 test('advanceStage persists exactly one transition and returns the new prompt', async () => {
@@ -393,7 +486,124 @@ test('setStageChecklist refuses generated content over 1 MiB and leaves the file
   assert.equal(result.snapshot.status, 'ready')
 })
 
-test('the Typert Remote descriptor exposes getState, advanceStage, rollbackStage and setStageChecklist', () => {
+test('Flow loads archive changed source while panel mutations only sync the baseline', async () => {
+  const { ctx, session, target } = await fixture()
+  const service = new WorkflowTrackerService(ctx)
+  const initial = await service.getFlowState(session.id)
+  assert.equal(initial.snapshot.status, 'ready')
+  assert.deepEqual(initial.history, [])
+  assert.equal(initial.historyLimit, 10)
+
+  const advanced = await service.advanceStage(session.id, 'one', initial.snapshot.revision)
+  assert.equal(advanced.ok, true)
+  const afterPanel = await service.getFlowState(session.id)
+  assert.deepEqual(afterPanel.history, [])
+  const afterPanelSource = await readFile(target, 'utf8')
+
+  const external = afterPanelSource.replace('边界一', '边界一（外部更新）')
+  await writeFile(target, external, 'utf8')
+  const loaded = await service.getFlowState(session.id)
+  assert.equal(loaded.snapshot.status, 'ready')
+  assert.equal(loaded.snapshot.revision, revisionOf(external))
+  assert.equal(loaded.history.length, 1)
+  assert.equal(loaded.history[0].revision, revisionOf(afterPanelSource))
+  assert.equal(loaded.history[0].status, 'ready')
+  assert.equal(Object.hasOwn(loaded.history[0], 'source'), false)
+  const unchanged = await service.getFlowState(session.id)
+  assert.deepEqual(unchanged.history, loaded.history)
+})
+
+test('source saves do not create history until Flow loads the new source', async () => {
+  const { ctx, session, target } = await fixture()
+  const service = new WorkflowTrackerService(ctx)
+  const initial = await service.getFlowState(session.id)
+  const edited = SOURCE.replace('边界一', '边界一（源码编辑）')
+  const saved = await service.saveSource(session.id, edited, initial.snapshot.revision)
+  assert.equal(saved.ok, true)
+  const loaded = await service.getFlowState(session.id)
+  assert.equal(loaded.snapshot.revision, saved.snapshot.revision)
+  assert.equal(await readFile(target, 'utf8'), edited)
+  assert.equal(loaded.history.length, 1)
+  assert.equal(loaded.history[0].revision, initial.snapshot.revision)
+})
+
+test('history keeps only the configured newest Flow versions', async () => {
+  const { ctx, session, target } = await fixture()
+  const service = new WorkflowTrackerService(ctx, { historyLimit: 2 })
+  const initial = await service.getFlowState(session.id)
+  assert.equal(initial.snapshot.status, 'ready')
+  const revisions = [initial.snapshot.revision]
+  let loaded = initial
+  for (let index = 1; index <= 3; index += 1) {
+    const source = SOURCE.replace('边界一', `边界一（第 ${index} 版）`)
+    await writeFile(target, source, 'utf8')
+    loaded = await service.getFlowState(session.id)
+    revisions.push(loaded.snapshot.revision)
+  }
+  assert.equal(loaded.history.length, 2)
+  assert.deepEqual(loaded.history.map(entry => entry.revision), [revisions[2], revisions[1]])
+})
+
+test('Flow history keeps the last valid version before a malformed load and restores it', async () => {
+  const { ctx, session, target } = await fixture()
+  const service = new WorkflowTrackerService(ctx)
+  const initial = await service.getFlowState(session.id)
+  const broken = SOURCE.replace('stages:', 'stages: [')
+  await writeFile(target, broken, 'utf8')
+  const failed = await service.getFlowState(session.id)
+  assert.equal(failed.snapshot.status, 'error')
+  assert.equal(failed.snapshot.revision, revisionOf(broken))
+  assert.equal(failed.history.length, 1)
+  assert.equal(failed.history[0].revision, initial.snapshot.revision)
+
+  const restored = await service.rollbackHistory(session.id, failed.history[0].id, failed.snapshot.revision)
+  assert.equal(restored.ok, true)
+  assert.equal(restored.snapshot.status, 'ready')
+  assert.equal(await readFile(target, 'utf8'), SOURCE)
+  assert.equal(restored.history.length, 1)
+  assert.equal(restored.history[0].revision, revisionOf(broken))
+})
+
+test('rollbackHistory restores a stored version, archives the replaced version and rejects stale state', async () => {
+  const { ctx, session, target } = await fixture()
+  const service = new WorkflowTrackerService(ctx)
+  const initial = await service.getFlowState(session.id)
+  const firstSource = SOURCE.replace('边界一', '边界一（第一版）')
+  await writeFile(target, firstSource, 'utf8')
+  const first = await service.getFlowState(session.id)
+  const originalId = first.history[0].id
+  assert.equal(first.history[0].revision, initial.snapshot.revision)
+
+  const restored = await service.rollbackHistory(session.id, originalId, first.snapshot.revision)
+  assert.equal(restored.ok, true)
+  assert.equal(await readFile(target, 'utf8'), SOURCE)
+  assert.equal(restored.snapshot.revision, initial.snapshot.revision)
+  assert.equal(restored.history.length, 1)
+  assert.equal(restored.history[0].revision, revisionOf(firstSource))
+
+  const undone = await service.rollbackHistory(session.id, restored.history[0].id, restored.snapshot.revision)
+  assert.equal(undone.ok, true)
+  assert.equal(await readFile(target, 'utf8'), firstSource)
+  assert.equal(undone.snapshot.revision, revisionOf(firstSource))
+  assert.equal(undone.history[0].revision, revisionOf(SOURCE))
+
+  const missing = await service.rollbackHistory(session.id, 'history-missing', undone.snapshot.revision)
+  assert.equal(missing.ok, false)
+  assert.equal(missing.code, 'HISTORY_NOT_FOUND')
+  assert.equal(await readFile(target, 'utf8'), firstSource)
+
+  const secondSource = SOURCE.replace('边界一', '边界一（第二版）')
+  await writeFile(target, secondSource, 'utf8')
+  const stale = await service.rollbackHistory(session.id, undone.history[0].id, undone.snapshot.revision)
+  assert.equal(stale.ok, false)
+  assert.equal(stale.code, 'STALE_REVISION')
+  assert.equal(await readFile(target, 'utf8'), secondSource)
+})
+
+test('the Typert Remote descriptor exposes state, source, history and stage mutation methods', () => {
   const descriptor = WorkflowTrackerService.prototype['@deepseek-ai/dsh-typert-protocol/remote-methods']
-  assert.deepEqual(descriptor.methods.map(method => method.method), ['getState', 'advanceStage', 'rollbackStage', 'setStageChecklist'])
+  assert.deepEqual(descriptor.methods.map(method => method.method), [
+    'getState', 'getFlowState', 'getSource', 'saveSource', 'rollbackHistory',
+    'advanceStage', 'rollbackStage', 'setStageChecklist',
+  ])
 })

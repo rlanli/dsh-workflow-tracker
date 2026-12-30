@@ -282,6 +282,28 @@ version 2 规则：
 - 小步骤变化不改变任何阶段的 `status`、`counts`、活动阶段、并行分支或流程块状态；也不会自动触发 `advance`。
 - 成功结果包含最新快照；快照中的完整提示词和简短提示词都由新的小步骤重新生成。
 
+### 4.5 源码读取与保存（getSource / saveSource）
+
+面板顶部的“流程 / 源码”互斥视图提供始终可直接编辑的 `WORKFLOW.md` 整文件编辑器，对应两个按需调用的宿主 Remote 方法；源码不随每 5 秒的 `getState` 轮询返回。
+
+- `getSource(sessionId)` 返回当前项目配置文件中未经解析的完整文本、`workflowFile`、`projectRoot`、`readAt`、源码 revision，以及用于源码视图诊断的 `snapshot`。正常文件返回 `exists: true`；文件不存在返回 `exists: false`、`source: ""`、`revision: null`，用于在面板中新建文件。解析失败的文件仍可读取，以便修复 frontmatter。
+- `saveSource(sessionId, source, revision)` 接受完整源码字符串和当前源码的 revision，写入后重新读取并返回最新快照、`source`、`revision` 与 `workflowFile`。客户端不能指定文件路径，目标仍只能是会话项目根目录下由 `workflowFile` 配置的单个 Markdown 文件。
+- 保存按 UTF-8 写入用户提交的完整文本，不重排 frontmatter、不规范化换行、不去除或添加 BOM；回读内容必须与提交字符串逐字符一致，否则返回 `VERIFY_WRITE_FAILED`。
+- 浏览器文本框会把换行归一化为 LF；面板客户端在字段变化后按原文件的 BOM 和主导换行风格（统一 CRLF 或 LF）重建待保存文本，因此常见统一换行文件编辑后仍保持原有换行。混用多种换行符的文件在首次编辑后会按主导风格统一。
+- 若当前文件存在，`revision` 必须等于当前文件全文的 SHA-256；不一致返回 `STALE_REVISION`，不写入。若当前文件不存在，只接受 `revision: null` 来创建文件；其它值返回 `STALE_REVISION`。缺少 revision、源码不是字符串或 revision 非字符串/非 `null` 返回 `INVALID_REQUEST`。
+- 原文件或提交文本超过 1 MiB 时返回 `WORKFLOW_TOO_LARGE`，不写入。目标不是普通文件时返回 `WORKFLOW_NOT_FILE`；读写失败返回 `READ_FAILED` / `WRITE_FAILED` / `VERIFY_READ_FAILED`。
+- 允许保存暂时无法解析的内容：写入成功后的快照可以是 `error` 或 `fallback`，源码视图保持可编辑并显示解析诊断，用户可以继续修复。保存只更新源码视图，不立即替换流程视图；后续流程加载时才记录历史。是否可推进、回撤或编辑小步骤仍由流程快照状态决定。
+- revision 校验、写入与文件队列协调避免基于旧源码的覆盖；与其它写入一样，校验与写入之间不是跨进程文件系统原子事务，外部工具在极窄窗口内并发写入仍可能被覆盖。
+- 面板切到源码视图时才调用 `getSource`；该视图始终显示可编辑的整文件文本框，不渲染步骤条、阶段摘要或提示词，只显示源码和解析诊断，并让编辑框占满右侧栏剩余高度。视图切换不丢失未保存草稿；草稿存在时不会自动用磁盘内容覆盖，“放弃修改并重新载入”才会丢弃草稿。保存后不自动替换流程快照，切回流程时走外部更新的提示与重新读取流程。
+
+### 4.6 流程加载历史与回滚（getFlowState / rollbackHistory）
+
+- `getFlowState(sessionId)` 返回 `{ snapshot, history, historyLimit }`，用于面板初始加载和用户点击“重新读取”。每次调用时，如果当前源码 revision 与上一次流程加载的基线不同，就把上一个基线版本放入历史，再更新基线；初始加载只建立基线，不产生历史。
+- 每 5 秒的 `getState` 轮询不写历史。面板的推进、回撤和小步骤写入成功后，直接把当前基线同步到写入后的源码，不追加历史；`saveSource` 不更新流程基线，所以源码保存本身不产生历史，只有之后切回流程并实际加载新源码时才记录。
+- 历史条目按源码 revision 去重，最新在前，最多保留 `historyLimit` 个；默认 `10`，最大 `100`，无效配置回退到默认值。`history` 只返回 `id`、`revision`、`status`、`readAt`、`recordedAt` 等元数据，历史源码由宿主保存，不随列表返回。
+- `rollbackHistory(sessionId, versionId, revision)` 要求当前文件 revision 与流程显示时传入的 `revision` 一致，否则返回 `STALE_REVISION`；目标条目不存在返回 `HISTORY_NOT_FOUND`。它恢复目标源码、回读校验、更新流程快照与基线，并把被替换的当前版本加入历史、移除已恢复的目标条目。因此回滚本身也可以再次回滚。
+- 历史保存在宿主进程内存中，按目标文件隔离；不写入项目目录或 profile。重载插件或重启 DSH 后历史清空。
+
 ## 5. 失败时的正文降级标记
 
 YAML frontmatter 解析或 schema 校验失败时，插件扫描正文中的 HTML 注释：
@@ -347,6 +369,8 @@ YAML frontmatter 解析或 schema 校验失败时，插件扫描正文中的 HTM
 | `STAGE_NOT_ACTIVE` | 请求生成提示词的阶段当前不是 active |
 | `INVALID_ROLLBACK_TARGET` / `STAGE_NOT_FOUND` / `STAGE_NOT_DONE` | 回撤缺少目标、目标不存在或目标不是 `done` |
 | `INVALID_CHECKLIST_TARGET` / `INVALID_CHECKLIST` / `CHECKLIST_TOO_LARGE` / `CHECKLIST_RANGE_ERROR` / `STAGE_SECTION_NOT_FOUND` | 小步骤更新缺少目标、项结构非法、超过数量/长度限制、原始文本范围不符或阶段缺少可匹配正文 H2 |
+| `INVALID_REQUEST` | 请求缺少必要参数或参数类型无效（例如源码保存没有提供字符串源码或有效 revision） |
+| `HISTORY_NOT_FOUND` | 要回滚的历史版本已不存在或已被更新 |
 | `BODY_MARKER_ERROR` | 降级标记本身非法 |
 | `INVALID_CONFIG_PATH` / `NO_WORKSPACE` / `SESSION_NOT_FOUND` | 配置、会话或目录不可用 |
 | `WORKFLOW_NOT_FOUND` | 推进时文件已不存在 |

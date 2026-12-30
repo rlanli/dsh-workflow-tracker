@@ -162,6 +162,7 @@ const {
   advanceActionKey, transitionNotice, rollbackNotice, isCompleteState, resolveActiveStages, promptForStage,
   shortPromptForStage, checklistOf, checklistCounts, toggleChecklistItem, moveChecklistItem,
   normalizeChecklistDraft, toChecklistDraft, checklistSignature, pruneEditingChecklists,
+  sourceTextStyle, applySourceTextStyle, formatHistoryTime, historyOptionLabel,
   workflowSnapshotChanged, isInteractiveEventTarget,
   components, STARTER_TEMPLATE, PARALLEL_TEMPLATE, messages,
 } = plugin._internals
@@ -705,7 +706,7 @@ test('current-stage card switches between full and short prompts and copies the 
   const afterA = advanceWorkflowText(UI_V2_START, { expectedStageId: 'A' })
   const b2 = afterA.state.stages.find(stage => stage.id === 'B2')
   const modes = []
-  const card = expandTree(components.CurrentStage({
+  const cardProps = {
     t,
     snapshot: {
       status: 'ready',
@@ -724,7 +725,8 @@ test('current-stage card switches between full and short prompts and copies the 
     onCopy() {},
     onAdvance() {},
     onPromptModeChange: mode => modes.push(mode),
-  }))
+  }
+  const card = expandTree(components.CurrentStage(cardProps))
   const tabs = collectElements(card, node => node.props?.['data-wf-prompt-mode-tab'] !== undefined)
   assert.deepEqual(tabs.map(node => node.props['data-wf-prompt-mode-tab']), ['full', 'short'])
   assert.equal(tabs[0].props['aria-pressed'], 'false')
@@ -737,6 +739,13 @@ test('current-stage card switches between full and short prompts and copies the 
   assert.equal(textContent(prompt), '简短提示词内容')
   assert.match(textContent(card), /简短提示词预览/)
   assert.match(textContent(card), /只给下一步/)
+
+  const [advance] = collectElements(card, node => node.props?.['data-wf-advance'] !== undefined)
+  assert.equal(advance.props.disabled, false)
+  const busyCard = expandTree(components.CurrentStage({ ...cardProps, sourceBusy: true }))
+  const [busyAdvance] = collectElements(busyCard, node => node.props?.['data-wf-advance'] !== undefined)
+  assert.equal(busyAdvance.props.disabled, true)
+  assert.equal(busyAdvance.props.title, '请等待当前操作完成')
 })
 
 test('panel checklist mutations send the complete list with the displayed revision', () => {
@@ -782,6 +791,228 @@ test('sticky header shows a clickable update prompt and polls only through the p
   assert.match(source, /document\.addEventListener\('visibilitychange', onVisibility\)/)
   assert.match(source, /onPointerDown: onPanelPointerDown/)
   assert.match(source, /workflowSnapshotChanged\(latest, next\)/)
+})
+
+test('source panel is always editable and switches between save and discard states', () => {
+  const t = key => messages.zh[key] ?? key
+  const events = []
+  const changes = []
+  const sourceInfo = {
+    exists: true,
+    source: '---\nversion: 1\n---\n\n# 原文\n',
+    revision: 'abcdef0123456789abcdef',
+    workflowFile: 'WORKFLOW.md',
+  }
+  const props = {
+    t, sourceInfo, draft: sourceInfo.source, dirty: false,
+    onChange: value => changes.push(value),
+    onSave: () => events.push('save'),
+    onReload: () => events.push('reload'),
+  }
+  let tree = expandTree(components.SourcePanel(props))
+  let [editor] = collectElements(tree, node => node.props?.['data-wf-source-editor'] !== undefined)
+  assert.equal(editor.props.value, sourceInfo.source)
+  assert.equal(collectElements(tree, node => node.props?.['data-wf-source-view'] !== undefined).length, 0)
+  assert.equal(collectElements(tree, node => node.props?.['data-wf-source-edit'] !== undefined).length, 0)
+  assert.equal(collectElements(tree, node => node.props?.['data-wf-source-cancel'] !== undefined).length, 0)
+  assert.equal(collectElements(tree, node => node.props?.['data-wf-source-unsaved'] !== undefined).length, 0)
+  assert.match(textContent(tree), /版本 abcdef01/)
+  let [save] = collectElements(tree, node => node.props?.['data-wf-source-save'] !== undefined)
+  assert.equal(save.props.disabled, true)
+  let [reload] = collectElements(tree, node => node.props?.['data-wf-source-reload'] !== undefined)
+  assert.equal(textContent(reload), '重新载入源码')
+  editor.props.onChange({ target: { value: '新的内容' } })
+  assert.deepEqual(changes, ['新的内容'])
+  reload.props.onClick()
+
+  tree = expandTree(components.SourcePanel({ ...props, draft: '新的内容', dirty: true }))
+  ;[save] = collectElements(tree, node => node.props?.['data-wf-source-save'] !== undefined)
+  assert.equal(save.props.disabled, false)
+  assert.equal(save.props['data-wf-source-dirty'], 'true')
+  save.props.onClick()
+  ;[reload] = collectElements(tree, node => node.props?.['data-wf-source-reload'] !== undefined)
+  assert.equal(textContent(reload), '放弃修改并重新载入')
+  reload.props.onClick()
+  assert.deepEqual(events, ['reload', 'save', 'reload'])
+  assert.equal(collectElements(tree, node => node.props?.['data-wf-source-unsaved'] !== undefined).length, 1)
+
+  const missingTree = expandTree(components.SourcePanel({
+    t, sourceInfo: { exists: false, source: '', revision: null, workflowFile: 'WORKFLOW.md' },
+    draft: '', dirty: false,
+  }))
+  assert.equal(collectElements(missingTree, node => node.props?.['data-wf-source-missing'] !== undefined).length, 1)
+  const [missingEditor] = collectElements(missingTree, node => node.props?.['data-wf-source-editor'] !== undefined)
+  assert.equal(missingEditor.props.value, '')
+  const [missingSave] = collectElements(missingTree, node => node.props?.['data-wf-source-save'] !== undefined)
+  assert.equal(missingSave.props.disabled, true)
+})
+
+test('source panel keeps unsaved drafts, reports conflicts and reloads only on request', () => {
+  const t = key => messages.zh[key] ?? key
+  const events = []
+  const changes = []
+  const base = {
+    t,
+    sourceInfo: { exists: true, source: '原始源码', revision: 'revision-base', workflowFile: 'WORKFLOW.md' },
+    draft: '正在修改的源码',
+    dirty: true,
+    onChange: value => changes.push(value),
+    onSave: () => events.push('save'),
+    onReload: () => events.push('reload'),
+  }
+  let tree = expandTree(components.SourcePanel(base))
+  let [editor] = collectElements(tree, node => node.props?.['data-wf-source-editor'] !== undefined)
+  assert.equal(editor.props.value, '正在修改的源码')
+  editor.props.onChange({ target: { value: '新草稿' } })
+  assert.deepEqual(changes, ['新草稿'])
+  const [save] = collectElements(tree, node => node.props?.['data-wf-source-save'] !== undefined)
+  assert.equal(save.props.disabled, false)
+  save.props.onClick()
+  const [reload] = collectElements(tree, node => node.props?.['data-wf-source-reload'] !== undefined)
+  reload.props.onClick()
+  assert.deepEqual(events, ['save', 'reload'])
+
+  tree = expandTree(components.SourcePanel({ ...base, conflict: true }))
+  ;[editor] = collectElements(tree, node => node.props?.['data-wf-source-editor'] !== undefined)
+  assert.equal(editor.props.value, '正在修改的源码')
+  assert.equal(editor.props['aria-invalid'], 'true')
+  assert.equal(collectElements(tree, node => node.props?.['data-wf-source-conflict'] !== undefined).length, 1)
+  assert.match(textContent(tree), /草稿仍保留/)
+  const [conflictSave] = collectElements(tree, node => node.props?.['data-wf-source-save'] !== undefined)
+  assert.equal(conflictSave.props.disabled, true)
+
+  tree = expandTree(components.SourcePanel({
+    ...base, error: { message: '读取失败' },
+  }))
+  assert.ok(collectElements(tree, node => node.props?.['data-wf-alert'] === 'error').length > 0)
+  ;[editor] = collectElements(tree, node => node.props?.['data-wf-source-editor'] !== undefined)
+  assert.equal(editor.props.value, '正在修改的源码')
+})
+
+test('header exposes always-switchable flow and source views', () => {
+  const t = key => messages.zh[key] ?? key
+  const selections = []
+  const base = {
+    t, snapshot: { state: { project: '项目' } }, refreshing: false, onRefresh() {},
+    onShowFlow: () => selections.push('flow'),
+    onShowSource: () => selections.push('source'),
+  }
+  let tree = expandTree(components.Header(base))
+  let tabs = collectElements(tree, node => node.props?.['data-wf-view-tab'] !== undefined)
+  assert.deepEqual(tabs.map(tab => tab.props['data-wf-view-tab']), ['flow', 'source'])
+  assert.deepEqual(tabs.map(tab => textContent(tab)), ['流程', '源码'])
+  assert.equal(tabs[0].props['aria-pressed'], 'true')
+  assert.equal(tabs[1].props['aria-pressed'], 'false')
+  assert.notEqual(tabs[0].props.disabled, true)
+  assert.notEqual(tabs[1].props.disabled, true)
+  tabs[1].props.onClick()
+  tabs[0].props.onClick()
+  assert.deepEqual(selections, ['source', 'flow'])
+  assert.equal(collectElements(tree, node => node.props?.['data-wf-refresh'] !== undefined).length, 1)
+
+  tree = expandTree(components.Header({ ...base, sourceOpen: true, updateAvailable: true }))
+  tabs = collectElements(tree, node => node.props?.['data-wf-view-tab'] !== undefined)
+  assert.equal(tabs[0].props['aria-pressed'], 'false')
+  assert.equal(tabs[1].props['aria-pressed'], 'true')
+  assert.notEqual(tabs[0].props.disabled, true)
+  assert.notEqual(tabs[1].props.disabled, true)
+  assert.equal(collectElements(tree, node => node.props?.['data-wf-refresh'] !== undefined).length, 0)
+  assert.equal(collectElements(tree, node => node.props?.['data-wf-update'] !== undefined).length, 0)
+})
+
+test('panel source and history wiring uses deferred Flow reloads and revision-protected writes', () => {
+  const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  const saveStart = source.indexOf('const onSourceSave = useCallback')
+  const saveEnd = source.indexOf('const uiState = snapshot?.state')
+  assert.ok(saveStart > 0 && saveEnd > saveStart)
+  const saveBlock = source.slice(saveStart, saveEnd)
+
+  assert.match(source, /callRpc\('getFlowState', \{ sessionId \}/)
+  assert.match(source, /callRpc\('getState', \{ sessionId \}\)/)
+  assert.match(source, /callRpc\('getSource', \{ sessionId \}\)/)
+  assert.match(saveBlock, /callRpc\('saveSource', \{\s*sessionId, source: sourceDraft, revision: sourceInfo\.revision \?\? null,/)
+  assert.match(saveBlock, /setUpdateAvailable\(workflowSnapshotChanged\(snapshotRef\.current, result\.snapshot\)\)/)
+  assert.doesNotMatch(saveBlock, /setSnapshot\(/)
+  assert.match(source, /if \(sourceDirtyRef\.current && !discardDraft\) return/)
+  assert.doesNotMatch(source, /sourceEditing/)
+  assert.match(source, /result\?\.code === 'STALE_REVISION'/)
+  assert.match(source, /setSourceConflict\(true\)/)
+  assert.match(source, /key: 'source-panel'/)
+  assert.match(source, /sourceOpen, onShowFlow, onShowSource/)
+  assert.match(source, /'data-wf-view': sourceOpen \? 'source' : 'flow'/)
+  assert.match(source, /content\.push\(h\(SourcePanel,[\s\S]*?\}\)\)\s*\} else if \(snapshot\.status === 'missing'\)/)
+  assert.match(source, /diagnostic && diagnostic\.status !== 'missing'/)
+  assert.match(source, /sourceOpen === true \? null : h\('div', \{ className: 'dsh-wft-head-actions' \}, refreshButton\)/)
+  assert.match(source, /\.dsh-wft-root\[data-wf-view="source"\] \{ display: flex; flex-direction: column; overflow-y: hidden; \}/)
+  assert.match(source, /\[data-wf-view="source"\] \.dsh-wft-source-editor,[\s\S]*?flex: 1 1 0; height: auto; min-height: 180px; max-height: none;/)
+  assert.match(source, /if \(sourceOpen \|\| !hasSnapshot\) return[\s\S]*?void checkForFileUpdate\(\)/)
+
+  assert.match(source, /if \(!sourceOpen && flowHistory\.length > 0\) \{/)
+  assert.match(source, /h\(HistoryControl, \{[\s\S]*?onRollback: onHistoryRollback/)
+  assert.match(source, /callRpc\('rollbackHistory', \{\s*sessionId, versionId: entry\.id, revision: snapshot\.revision \?\? null,/)
+  assert.match(source, /setFlowHistory\(nextHistory\)/)
+  assert.match(source, /setHistoryBusy\(true\)/)
+})
+
+test('history control lists recent versions and invokes rollback for the selected entry', () => {
+  const t = key => messages.zh[key] ?? key
+  const history = [
+    { id: 'h2', revision: 'bbbbbbbb11111111', status: 'ready', recordedAt: '2026-12-30T14:30:00.000Z' },
+    { id: 'h1', revision: 'aaaaaaaa22222222', status: 'error', recordedAt: '2026-12-30T14:00:00.000Z' },
+  ]
+  const selected = []
+  const rolled = []
+  let tree = expandTree(components.HistoryControl({
+    t, history, selectedId: 'h2', historyLimit: 10,
+    onSelect: id => selected.push(id),
+    onRollback: entry => rolled.push(entry.id),
+  }))
+  const [select] = collectElements(tree, node => node.props?.['data-wf-history-select'] !== undefined)
+  assert.equal(select.props.value, 'h2')
+  const options = collectElements(tree, node => node.type === 'option')
+  assert.equal(options.length, 2)
+  assert.match(textContent(options[0]), /bbbbbbbb/)
+  assert.match(textContent(options[0]), /格式正常/)
+  assert.match(textContent(options[1]), /aaaaaaaa/)
+  assert.match(textContent(options[1]), /格式错误/)
+  select.props.onChange({ target: { value: 'h1' } })
+  assert.deepEqual(selected, ['h1'])
+  const [button] = collectElements(tree, node => node.props?.['data-wf-history-rollback'] !== undefined)
+  assert.equal(textContent(button), '回滚到此版本')
+  button.props.onClick()
+  assert.deepEqual(rolled, ['h2'])
+  assert.match(textContent(tree), /最多保留 10 个/)
+  assert.match(historyOptionLabel(history[0], t), /^.+ · bbbbbbbb · 格式正常$/)
+  assert.match(formatHistoryTime('2026-12-30T14:30:00.000Z'), /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)
+
+  tree = expandTree(components.HistoryControl({
+    t, history, selectedId: 'h2', historyLimit: 10, busy: true, rollingBack: true,
+  }))
+  const [busySelect] = collectElements(tree, node => node.props?.['data-wf-history-select'] !== undefined)
+  const [busyButton] = collectElements(tree, node => node.props?.['data-wf-history-rollback'] !== undefined)
+  assert.equal(busySelect.props.disabled, true)
+  assert.equal(busyButton.props.disabled, true)
+  assert.equal(textContent(busyButton), '正在回滚…')
+})
+
+test('source editing restores the original BOM and line-ending style after textarea normalization', () => {
+  const crlf = '\uFEFF---\r\nversion: 1\r\n---\r\n'
+  const crlfStyle = sourceTextStyle(crlf)
+  assert.equal(crlfStyle.bom, true)
+  assert.equal(crlfStyle.lineEnding, '\r\n')
+  assert.equal(applySourceTextStyle('---\nversion: 1\n---\n', crlfStyle), crlf)
+  assert.equal(applySourceTextStyle('---\n版本: 2\n---\n', crlfStyle), '\uFEFF---\r\n版本: 2\r\n---\r\n')
+
+  const lf = '---\nversion: 1\n---\n'
+  const lfStyle = sourceTextStyle(lf)
+  assert.equal(lfStyle.bom, false)
+  assert.equal(lfStyle.lineEnding, '\n')
+  assert.equal(applySourceTextStyle('---\r\nversion: 1\r\n---\r\n', lfStyle), lf)
+
+  const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  assert.match(source, /sourceStyleRef\.current = sourceTextStyle\(nextSource\)/)
+  assert.match(source, /sourceStyleRef\.current = sourceTextStyle\(savedSource\)/)
+  assert.match(source, /const next = applySourceTextStyle\(value, sourceStyleRef\.current\)/)
 })
 
 test('checklist drafts keep stable uids through moves and drop them when saving', () => {

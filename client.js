@@ -20,6 +20,39 @@ window.__ModuleLoader__.load({
       'action.refreshShort': '重新读取',
       'update.available': '检测到 WORKFLOW.md 已更新',
       'update.action': '重新读取',
+      'view.label': '面板视图',
+      'view.flow': '流程',
+      'view.source': '源码',
+      'source.heading': 'WORKFLOW.md 源码',
+      'source.missing': '文件尚不存在。直接在下方编写内容并保存即可创建。',
+      'source.save': '保存源码',
+      'source.saving': '正在保存源码…',
+      'source.reload': '重新载入源码',
+      'source.discard': '放弃修改并重新载入',
+      'source.loading': '正在读取源码…',
+      'source.revision': '版本',
+      'source.unsaved': '未保存',
+      'source.editHint': '可直接编辑完整 Markdown。保存会按 UTF-8 写入当前项目的 WORKFLOW.md；保存后可在切回流程时按更新提示重新加载。',
+      'source.saved': '源码已保存。切回流程后，按更新提示重新加载即可。',
+      'source.savedNeedsFix': '源码已保存，但 WORKFLOW.md 当前仍无法正常解析；请继续修复。',
+      'source.failed': '保存源码失败：',
+      'source.readFailed': '读取源码失败：',
+      'source.conflict': 'WORKFLOW.md 已在外部更新。你的草稿仍保留，但已过期；请点击“重新载入”获取最新版本。',
+      'action.locked': '请等待当前操作完成',
+      'history.title': '历史版本',
+      'history.hint': '流程每次加载新的源码前，会自动保留上一个版本。',
+      'history.limitPrefix': '最多保留',
+      'history.limitSuffix': ' 个',
+      'history.select': '选择要回滚的历史版本',
+      'history.rollback': '回滚到此版本',
+      'history.rollingBack': '正在回滚…',
+      'history.rolledBack': '已回滚到历史版本：',
+      'history.failed': '回滚历史版本失败：',
+      'history.stale': '文件在流程显示后已被修改，请先重新读取流程，再回滚历史版本。',
+      'history.status.ready': '格式正常',
+      'history.status.fallback': '只读降级',
+      'history.status.error': '格式错误',
+      'history.status.missing': '文件缺失',
       'action.retry': '重试',
       'state.loading': '正在读取 WORKFLOW.md…',
       'state.missingTitle': '尚未找到工作流文件',
@@ -119,6 +152,39 @@ window.__ModuleLoader__.load({
       'action.refreshShort': 'Reload',
       'update.available': 'WORKFLOW.md changed',
       'update.action': 'Reload',
+      'view.label': 'Panel view',
+      'view.flow': 'Flow',
+      'view.source': 'Source',
+      'source.heading': 'WORKFLOW.md source',
+      'source.missing': 'The file does not exist yet. Type directly below and save to create it.',
+      'source.save': 'Save source',
+      'source.saving': 'Saving source…',
+      'source.reload': 'Reload source',
+      'source.discard': 'Discard changes and reload',
+      'source.loading': 'Reading source…',
+      'source.revision': 'Revision',
+      'source.unsaved': 'Unsaved',
+      'source.editHint': 'Edit the complete Markdown directly. Saving writes this project’s WORKFLOW.md as UTF-8; after saving, switch back to Flow and reload when prompted.',
+      'source.saved': 'Source saved. Switch back to Flow and reload when prompted.',
+      'source.savedNeedsFix': 'Source saved, but WORKFLOW.md still cannot be parsed. Keep repairing it.',
+      'source.failed': 'Could not save the source: ',
+      'source.readFailed': 'Could not read the source: ',
+      'source.conflict': 'WORKFLOW.md changed externally. Your draft is still here but is out of date; choose reload to fetch the latest source.',
+      'action.locked': 'Wait for the current operation to finish',
+      'history.title': 'History',
+      'history.hint': 'Each time Flow loads a changed source, the previous version is kept here.',
+      'history.limitPrefix': 'Keep up to',
+      'history.limitSuffix': '',
+      'history.select': 'Choose a history version to roll back to',
+      'history.rollback': 'Roll back to this version',
+      'history.rollingBack': 'Rolling back…',
+      'history.rolledBack': 'Rolled back to history version: ',
+      'history.failed': 'Could not roll back the history version: ',
+      'history.stale': 'The file changed after Flow was displayed. Reload Flow before rolling back to a history version.',
+      'history.status.ready': 'Format OK',
+      'history.status.fallback': 'Read-only fallback',
+      'history.status.error': 'Invalid format',
+      'history.status.missing': 'File missing',
       'action.retry': 'Try again',
       'state.loading': 'Reading WORKFLOW.md…',
       'state.missingTitle': 'No workflow file yet',
@@ -616,6 +682,23 @@ window.__ModuleLoader__.load({
       }
       .dsh-wft-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
       .dsh-wft-head-main { min-width: 0; }
+      .dsh-wft-head-actions { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+      .dsh-wft-view-tabs {
+        display: inline-flex; align-self: flex-start; gap: 2px; padding: 2px;
+        border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px;
+        background: var(--dsw-alias-bg-layer-2);
+      }
+      .dsh-wft-view-tab {
+        appearance: none; border: 0; border-radius: 6px; padding: 4px 12px;
+        color: var(--dsw-alias-label-secondary); background: transparent;
+        font-size: 12px; font-weight: 600; line-height: 1.5; cursor: pointer;
+      }
+      .dsh-wft-view-tab:hover:not(:disabled) { color: var(--dsw-alias-label-primary); }
+      .dsh-wft-view-tab.is-selected {
+        color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-1);
+        box-shadow: 0 0 0 1px var(--dsw-alias-border-l1);
+      }
+      .dsh-wft-view-tab:disabled { opacity: .5; cursor: not-allowed; }
       .dsh-wft-eyebrow {
         display: flex; align-items: center; gap: 6px;
         color: var(--dsw-alias-label-secondary);
@@ -641,6 +724,11 @@ window.__ModuleLoader__.load({
         border-color: var(--dsw-alias-border-l2);
       }
       .dsh-wft-icon-btn:disabled { cursor: default; opacity: .55; }
+      .dsh-wft-icon-btn.is-active {
+        color: var(--dsw-alias-brand-primary);
+        border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 40%, var(--dsw-alias-border-l1));
+        background: color-mix(in srgb, var(--dsw-alias-brand-primary) 9%, var(--dsw-alias-bg-layer-1));
+      }
       .dsh-wft-update {
         appearance: none; display: flex; align-items: center; gap: 7px; width: 100%;
         padding: 7px 9px; border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 32%, var(--dsw-alias-border-l1));
@@ -655,6 +743,92 @@ window.__ModuleLoader__.load({
       .dsh-wft-update > svg { flex: none; color: var(--dsw-alias-brand-primary); }
       .dsh-wft-update-action { margin-left: auto; color: var(--dsw-alias-brand-primary); font-size: 11px; white-space: nowrap; }
       .dsh-wft-update:disabled { opacity: .55; cursor: not-allowed; }
+      .dsh-wft-source {
+        margin-top: 14px; padding: 12px 13px; border: 1px solid var(--dsw-alias-border-l1);
+        border-radius: 12px; background: var(--dsw-alias-bg-layer-1);
+      }
+      .dsh-wft-source-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
+      .dsh-wft-source-head .dsh-wft-section-title { margin: 0; }
+      .dsh-wft-source-badges { display: flex; flex: none; align-items: center; gap: 6px; }
+      .dsh-wft-source-revision {
+        flex: none; padding: 1px 6px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 999px;
+        color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-2);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; line-height: 1.5;
+      }
+      .dsh-wft-source-unsaved {
+        flex: none; padding: 1px 6px; border: 1px solid color-mix(in srgb, var(--dsh-wft-warn-ink) 34%, transparent);
+        border-radius: 999px; color: var(--dsh-wft-warn-ink);
+        background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 11%, transparent);
+        font-size: 10.5px; font-weight: 650; line-height: 1.5;
+      }
+      .dsh-wft-source-loading {
+        display: flex; align-items: center; gap: 8px; min-height: 74px; justify-content: center;
+        color: var(--dsw-alias-label-secondary); font-size: 12px;
+      }
+      .dsh-wft-source-view {
+        margin: 0; padding: 11px 12px; max-height: 520px; overflow: auto;
+        border: 1px solid var(--dsw-alias-border-l1); border-radius: 9px;
+        color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12px; line-height: 1.62; white-space: pre; tab-size: 2;
+      }
+      .dsh-wft-source-missing {
+        margin: 0 0 9px; padding: 8px 10px; text-align: left;
+        border: 1px dashed var(--dsw-alias-border-l2); border-radius: 8px;
+        color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-base);
+        font-size: 12px; line-height: 1.55; overflow-wrap: anywhere;
+      }
+      .dsh-wft-source-editor {
+        display: block; width: 100%; min-height: 420px; max-height: 68vh; margin: 0; padding: 11px 12px;
+        border: 1px solid var(--dsw-alias-border-l1); border-radius: 9px; resize: vertical;
+        color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12px; line-height: 1.62; tab-size: 2; white-space: pre; overflow: auto;
+      }
+      .dsh-wft-source-editor:focus-visible {
+        outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px;
+      }
+      .dsh-wft-source-editor:disabled { opacity: .6; }
+      .dsh-wft-source-hint { margin: 8px 1px 0; color: var(--dsw-alias-label-secondary); font-size: 11.5px; line-height: 1.58; overflow-wrap: anywhere; }
+      .dsh-wft-source-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+      .dsh-wft-source .dsh-wft-alert { margin: 0 0 9px; }
+      .dsh-wft-history {
+        margin-top: 14px; padding: 11px 12px; border: 1px solid var(--dsw-alias-border-l1);
+        border-radius: 12px; background: var(--dsw-alias-bg-layer-1);
+      }
+      .dsh-wft-history-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+      .dsh-wft-history-head .dsh-wft-section-title { margin: 0; }
+      .dsh-wft-history-hint { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+      .dsh-wft-history-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+      .dsh-wft-history-select {
+        flex: 1 1 170px; min-width: 0; padding: 6px 8px;
+        border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px;
+        color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base);
+        font: inherit; font-size: 12px; line-height: 1.45;
+      }
+      .dsh-wft-history-select:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
+      .dsh-wft-history-select:disabled { opacity: .55; }
+      .dsh-wft-history-row .dsh-wft-btn { width: auto; flex: none; min-height: 32px; padding: 5px 10px; font-size: 12px; }
+      .dsh-wft-root[data-wf-view="source"] { display: flex; flex-direction: column; overflow-y: hidden; }
+      .dsh-wft-root[data-wf-view="source"] > .dsh-wft-head-wrap,
+      .dsh-wft-root[data-wf-view="source"] > .dsh-wft-path-row,
+      .dsh-wft-root[data-wf-view="source"] > .dsh-wft-alert { flex: none; }
+      .dsh-wft-root[data-wf-view="source"] > .dsh-wft-source {
+        flex: 1 1 0; min-height: 0; display: flex; flex-direction: column;
+      }
+      .dsh-wft-root[data-wf-view="source"] .dsh-wft-source-head,
+      .dsh-wft-root[data-wf-view="source"] .dsh-wft-source > .dsh-wft-alert,
+      .dsh-wft-root[data-wf-view="source"] .dsh-wft-source-missing,
+      .dsh-wft-root[data-wf-view="source"] .dsh-wft-source-hint,
+      .dsh-wft-root[data-wf-view="source"] .dsh-wft-source-actions { flex: none; }
+      .dsh-wft-root[data-wf-view="source"] .dsh-wft-source-editor,
+      .dsh-wft-root[data-wf-view="source"] .dsh-wft-source-view {
+        flex: 1 1 0; height: auto; min-height: 180px; max-height: none;
+      }
+      .dsh-wft-root[data-wf-view="source"] .dsh-wft-source-editor { resize: none; }
+      .dsh-wft-root[data-wf-view="source"] .dsh-wft-source-loading {
+        flex: 1 1 0; min-height: 140px; display: flex; align-items: center; justify-content: center;
+      }
       .dsh-wft-path-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 12px; min-width: 0; }
       .dsh-wft-path {
         display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 2px 7px;
@@ -1305,6 +1479,42 @@ window.__ModuleLoader__.load({
         .filter(item => item.text !== '')
     }
 
+    function sourceTextStyle(source) {
+      const text = typeof source === 'string' ? source : ''
+      const crlf = (text.match(/\r\n/g) ?? []).length
+      const lf = (text.match(/(?<!\r)\n/g) ?? []).length
+      return {
+        bom: text.startsWith('\uFEFF'),
+        lineEnding: crlf > 0 && crlf >= lf ? '\r\n' : '\n',
+      }
+    }
+
+    function applySourceTextStyle(value, style) {
+      const text = typeof value === 'string' ? value : ''
+      const normalized = text.replace(/\r\n?/g, '\n')
+      const withBom = style?.bom === true && !normalized.startsWith('\uFEFF') ? `\uFEFF${normalized}` : normalized
+      return style?.lineEnding === '\r\n' ? withBom.replace(/\n/g, '\r\n') : withBom
+    }
+
+    function formatHistoryTime(value) {
+      const date = new Date(value)
+      if (Number.isNaN(date.getTime())) return ''
+      const pad = number => String(number).padStart(2, '0')
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+    }
+
+    function historyStatusLabel(status, t) {
+      const key = `history.status.${status}`
+      const label = t(key)
+      return label === key ? String(status ?? '') : label
+    }
+
+    function historyOptionLabel(entry, t) {
+      const revision = typeof entry?.revision === 'string' ? entry.revision.slice(0, 8) : '—'
+      const time = formatHistoryTime(entry?.recordedAt)
+      return [time, revision, historyStatusLabel(entry?.status, t)].filter(part => part !== '').join(' · ')
+    }
+
     function advanceActionKey(state, active) {
       if (state !== null && state !== undefined && Array.isArray(state.blocks) && active.blockType === 'parallel') {
         if (active.branchStageIndex + 1 < active.branchStageCount) return 'action.advance'
@@ -1603,25 +1813,145 @@ window.__ModuleLoader__.load({
           : null))
     }
 
-    function Header({ t, snapshot, refreshing, onRefresh, updateAvailable = false }) {
+    function SourcePanel({
+      t, sourceInfo, loading = false, saving = false, draft = '', dirty = false, conflict = false,
+      error = null, onChange, onSave, onReload,
+    }) {
+      const info = sourceInfo
+      const revision = typeof info?.revision === 'string' ? info.revision : null
+      const reloadButton = h('button', {
+        type: 'button', className: 'dsh-wft-btn', onClick: onReload, disabled: loading || saving,
+        'data-wf-source-reload': '', 'aria-busy': loading ? 'true' : undefined,
+      },
+      loading ? h('span', { className: 'dsh-wft-spinner dsh-wft-inline-spinner', 'aria-hidden': true }) : h(RefreshIcon, { size: 14 }),
+      t(dirty || conflict ? 'source.discard' : 'source.reload'))
+      let body
+      if (info === null || info === undefined) {
+        if (error !== null && error !== undefined && loading !== true) {
+          body = [
+            h(Notice, { key: 'source-error', kind: 'error' },
+              `${t('source.readFailed')}${error.message ?? ''}`),
+            h('div', { key: 'source-error-actions', className: 'dsh-wft-source-actions' }, reloadButton),
+          ]
+        } else {
+          body = h('div', { className: 'dsh-wft-source-loading', role: 'status', 'data-wf-source-loading': '' },
+            h('span', { className: 'dsh-wft-spinner', 'aria-hidden': true }), t('source.loading'))
+        }
+      } else {
+        body = [
+          error !== null && error !== undefined
+            ? h(Notice, { key: 'source-read-error', kind: 'error' },
+              `${t('source.readFailed')}${error.message ?? ''}`)
+            : null,
+          info.exists === false
+            ? h('p', { key: 'source-missing', className: 'dsh-wft-source-missing', 'data-wf-source-missing': '' }, t('source.missing'))
+            : null,
+          conflict === true
+            ? h('div', { key: 'source-conflict', className: 'dsh-wft-alert dsh-wft-alert-warn', role: 'alert', 'data-wf-source-conflict': '' },
+              h(AlertIcon, { size: 15 }), h('div', { className: 'dsh-wft-alert-text' }, t('source.conflict')))
+            : null,
+          h('textarea', {
+            key: 'source-editor', className: 'dsh-wft-source-editor', value: draft,
+            onChange: event => onChange?.(event.target.value), disabled: saving,
+            rows: 18, wrap: 'off', spellCheck: false, autoCapitalize: 'off', autoCorrect: 'off',
+            'aria-label': t('source.heading'), 'aria-invalid': conflict === true ? 'true' : undefined,
+            'data-wf-source-editor': '',
+          }),
+          h('p', { key: 'source-hint', className: 'dsh-wft-source-hint' }, t('source.editHint')),
+          h('div', { key: 'source-actions', className: 'dsh-wft-source-actions' },
+            h('button', {
+              type: 'button', className: 'dsh-wft-btn dsh-wft-btn-primary',
+              onClick: onSave, disabled: saving || loading || conflict === true || dirty !== true,
+              'data-wf-source-save': '', 'data-wf-source-dirty': dirty === true ? 'true' : 'false',
+              'aria-busy': saving ? 'true' : undefined,
+            },
+            saving ? h('span', { className: 'dsh-wft-spinner dsh-wft-inline-spinner', 'aria-hidden': true }) : h(CheckIcon, { size: 14 }),
+            saving ? t('source.saving') : t('source.save')),
+            reloadButton),
+        ]
+      }
+      return h('section', { className: 'dsh-wft-source', 'data-wf-source': '', 'aria-label': t('source.heading') },
+        h('div', { className: 'dsh-wft-source-head' },
+          h('h3', { className: 'dsh-wft-section-title' }, t('source.heading')),
+          h('div', { className: 'dsh-wft-source-badges' },
+            dirty === true
+              ? h('span', { className: 'dsh-wft-source-unsaved', 'data-wf-source-unsaved': '' }, t('source.unsaved'))
+              : null,
+            revision === null ? null : h('span', {
+              className: 'dsh-wft-source-revision', title: revision,
+            }, `${t('source.revision')} ${revision.slice(0, 8)}`))),
+        ...(Array.isArray(body) ? body : [body]))
+    }
+
+    function HistoryControl({
+      t, history, selectedId, onSelect, onRollback, busy = false, rollingBack = false, historyLimit = 10,
+    }) {
+      const entries = Array.isArray(history) ? history : []
+      if (entries.length === 0) return null
+      const selected = entries.find(entry => entry.id === selectedId) ?? entries[0]
+      return h('section', {
+        className: 'dsh-wft-history', 'data-wf-history': '', 'aria-label': t('history.title'),
+      },
+      h('div', { className: 'dsh-wft-history-head' },
+        h('h3', { className: 'dsh-wft-section-title' }, t('history.title')),
+        h('p', { className: 'dsh-wft-history-hint' },
+          `${t('history.hint')} ${t('history.limitPrefix')} ${historyLimit}${t('history.limitSuffix')}.`)),
+      h('div', { className: 'dsh-wft-history-row' },
+        h('select', {
+          className: 'dsh-wft-history-select', value: selected.id,
+          onChange: event => onSelect?.(event.target.value), disabled: busy,
+          'aria-label': t('history.select'), 'data-wf-history-select': '',
+        }, ...entries.map(entry => h('option', {
+          key: entry.id, value: entry.id,
+        }, historyOptionLabel(entry, t)))),
+        h('button', {
+          type: 'button', className: 'dsh-wft-btn dsh-wft-btn-primary',
+          onClick: () => onRollback?.(selected), disabled: busy,
+          'data-wf-history-rollback': '', 'aria-busy': rollingBack ? 'true' : undefined,
+        },
+        rollingBack ? h('span', { className: 'dsh-wft-spinner dsh-wft-inline-spinner', 'aria-hidden': true }) : h(RefreshIcon, { size: 14 }),
+        rollingBack ? t('history.rollingBack') : t('history.rollback'))))
+    }
+
+    function Header({
+      t, snapshot, refreshing, onRefresh, updateAvailable = false,
+      sourceOpen = false, onShowFlow, onShowSource,
+    }) {
       const title = snapshot?.state?.project ?? snapshot?.projectDirectoryName ?? t('tab.title')
+      const showViews = typeof onShowFlow === 'function' && typeof onShowSource === 'function'
+      const refreshButton = h('button', {
+        type: 'button', className: 'dsh-wft-icon-btn', onClick: onRefresh, disabled: refreshing,
+        title: t('action.refresh'), 'aria-label': t('action.refresh'), 'data-wf-refresh': '',
+      }, h(RefreshIcon, { className: refreshing ? 'dsh-wft-spin' : undefined }), h('span', null, t('action.refreshShort')))
       return h('header', { className: 'dsh-wft-head-wrap' },
         h('div', { className: 'dsh-wft-head' },
           h('div', { className: 'dsh-wft-head-main' },
             h('div', { className: 'dsh-wft-eyebrow' }, h(WorkflowIcon, { size: 13 }), t('head.eyebrow')),
             h('h2', { className: 'dsh-wft-project' }, title)),
-          h('button', {
-            type: 'button', className: 'dsh-wft-icon-btn', onClick: onRefresh, disabled: refreshing,
-            title: t('action.refresh'), 'aria-label': t('action.refresh'), 'data-wf-refresh': '',
-          }, h(RefreshIcon, { className: refreshing ? 'dsh-wft-spin' : undefined }), h('span', null, t('action.refreshShort')))),
-        updateAvailable === true
-          ? h('button', {
+          sourceOpen === true ? null : h('div', { className: 'dsh-wft-head-actions' }, refreshButton)),
+        showViews
+          ? h('div', {
+            className: 'dsh-wft-view-tabs', role: 'group', 'aria-label': t('view.label'), 'data-wf-view-tabs': '',
+          }, ...['flow', 'source'].map(view => {
+            const selected = (view === 'source') === (sourceOpen === true)
+            return h('button', {
+              key: view, type: 'button',
+              className: `dsh-wft-view-tab${selected ? ' is-selected' : ''}`,
+              onClick: view === 'source' ? onShowSource : onShowFlow,
+              'aria-pressed': selected ? 'true' : 'false',
+              'data-wf-view-tab': view,
+              ...(view === 'source' ? { 'data-wf-source-toggle': '' } : {}),
+            }, t(view === 'source' ? 'view.source' : 'view.flow'))
+          }))
+          : null,
+        sourceOpen === true || updateAvailable !== true
+          ? null
+          : h('button', {
             type: 'button', className: 'dsh-wft-update', onClick: onRefresh, disabled: refreshing,
             title: t('action.refresh'), 'aria-label': `${t('update.available')}，${t('update.action')}`,
             'data-wf-update': '',
           }, h(RefreshIcon, { size: 14 }), h('span', null, t('update.available')),
-          h('span', { className: 'dsh-wft-update-action' }, t('update.action')))
-          : null)
+          h('span', { className: 'dsh-wft-update-action' }, t('update.action'))))
     }
 
     function PathRow({ t, snapshot }) {
@@ -1649,7 +1979,7 @@ window.__ModuleLoader__.load({
 
     function CurrentStage({
       t, snapshot, active, prompt, promptMode = 'full', copied, advancing, rollingBack,
-      refreshing, savingChecklist = false, onCopy, onAdvance, onPromptModeChange,
+      refreshing, savingChecklist = false, sourceBusy = false, onCopy, onAdvance, onPromptModeChange,
     }) {
       const { state } = snapshot
       if (active === undefined) {
@@ -1701,8 +2031,11 @@ window.__ModuleLoader__.load({
             'data-wf-copy': '', 'data-copied': copied ? 'true' : 'false',
           }, h(copied ? CheckIcon : CopyIcon), t(copied ? 'action.copied' : (mode === 'short' ? 'action.copyShort' : 'action.copy'))),
           h('button', {
-            type: 'button', onClick: onAdvance, disabled: readOnly || advancing || rollingBack || refreshing || savingChecklist,
-            title: readOnly ? t('state.readOnlyTitle') : undefined,
+            type: 'button', onClick: onAdvance,
+            disabled: readOnly || advancing || rollingBack || refreshing || savingChecklist || sourceBusy,
+            title: readOnly
+              ? t('state.readOnlyTitle')
+              : (sourceBusy ? t('action.locked') : undefined),
             className: 'dsh-wft-btn', 'data-wf-advance': '', 'aria-busy': advancing ? 'true' : undefined,
           }, advancing ? h('span', { className: 'dsh-wft-spinner dsh-wft-inline-spinner', 'aria-hidden': true }) : h(CheckIcon, { size: 14 }),
           advancing ? t('action.advancing') : t(advanceActionKey(state, active))),
@@ -1813,7 +2146,24 @@ window.__ModuleLoader__.load({
       const [editingChecklists, setEditingChecklists] = useState({})
       const [promptMode, setPromptMode] = useState('full')
       const [updateAvailable, setUpdateAvailable] = useState(false)
+      const [sourceOpen, setSourceOpen] = useState(false)
+      const [sourceInfo, setSourceInfo] = useState(null)
+      const [sourceLoading, setSourceLoading] = useState(false)
+      const [sourceSaving, setSourceSaving] = useState(false)
+      const [sourceError, setSourceError] = useState(null)
+      const [sourceDraft, setSourceDraft] = useState('')
+      const [sourceDirty, setSourceDirty] = useState(false)
+      const [sourceConflict, setSourceConflict] = useState(false)
+      const [sourceSnapshot, setSourceSnapshot] = useState(null)
+      const [flowHistory, setFlowHistory] = useState([])
+      const [historyLimit, setHistoryLimit] = useState(10)
+      const [selectedHistoryId, setSelectedHistoryId] = useState(null)
+      const [historyBusy, setHistoryBusy] = useState(false)
       const requestId = useRef(0)
+      const sourceRequestId = useRef(0)
+      const sourceDirtyRef = useRef(false)
+      const sourceInfoRef = useRef(null)
+      const sourceStyleRef = useRef({ bom: false, lineEnding: '\n' })
       const pollInFlight = useRef(false)
       const snapshotRef = useRef(null)
       const busyRef = useRef(true)
@@ -1853,9 +2203,16 @@ window.__ModuleLoader__.load({
         if (quiet) setRefreshing(true)
         else setLoading(true)
         try {
-          const next = await callRpc('getState', { sessionId }, signal)
+          const result = await callRpc('getFlowState', { sessionId }, signal)
           if (id !== requestId.current) return
-          setSnapshot(next)
+          setSnapshot(result.snapshot)
+          const nextHistory = Array.isArray(result.history) ? result.history : []
+          setFlowHistory(nextHistory)
+          setHistoryLimit(Number.isInteger(result.historyLimit) ? result.historyLimit : 10)
+          setSelectedHistoryId(previous => (
+            nextHistory.some(entry => entry.id === previous) ? previous : (nextHistory[0]?.id ?? null)
+          ))
+          if (!sourceDirtyRef.current) setSourceSnapshot(null)
           setFatalError(null)
           setUpdateAvailable(false)
         } catch (error) {
@@ -1870,6 +2227,54 @@ window.__ModuleLoader__.load({
         }
       }, [callRpc, sessionId, t])
 
+      const loadSource = useCallback(async ({ discardDraft = false } = {}) => {
+        if (sourceDirtyRef.current && !discardDraft) return
+        const id = ++sourceRequestId.current
+        setSourceLoading(true)
+        setSourceError(null)
+        try {
+          const result = await callRpc('getSource', { sessionId })
+          if (id !== sourceRequestId.current) return
+          if (result?.ok !== true) {
+            setSourceError({
+              code: result?.code ?? 'SOURCE_READ_FAILED',
+              message: result?.message ?? 'Unknown source read error',
+            })
+            return
+          }
+          // The user may start typing while this read is in flight. Do not
+          // rebase the draft on a newer revision after that point.
+          if (!discardDraft && sourceDirtyRef.current) return
+          const nextSource = typeof result.source === 'string' ? result.source : ''
+          const nextInfo = {
+            exists: result.exists === true,
+            source: nextSource,
+            revision: typeof result.revision === 'string' ? result.revision : null,
+            workflowFile: typeof result.workflowFile === 'string'
+              ? result.workflowFile
+              : (snapshotRef.current?.workflowFile ?? 'WORKFLOW.md'),
+          }
+          sourceInfoRef.current = nextInfo
+          setSourceInfo(nextInfo)
+          if (result.snapshot !== undefined) setSourceSnapshot(result.snapshot)
+          if (discardDraft || !sourceDirtyRef.current) {
+            sourceStyleRef.current = sourceTextStyle(nextSource)
+            setSourceDraft(nextSource)
+            sourceDirtyRef.current = false
+            setSourceDirty(false)
+            setSourceConflict(false)
+          }
+        } catch (error) {
+          if (id !== sourceRequestId.current) return
+          setSourceError({
+            code: error?.code,
+            message: error instanceof Error ? error.message : String(error),
+          })
+        } finally {
+          if (id === sourceRequestId.current) setSourceLoading(false)
+        }
+      }, [callRpc, sessionId])
+
       useEffect(() => {
         setSnapshot(null)
         setFatalError(null)
@@ -1883,6 +2288,22 @@ window.__ModuleLoader__.load({
         setEditingChecklists({})
         setPromptMode('full')
         setUpdateAvailable(false)
+        setSourceOpen(false)
+        setSourceInfo(null)
+        setSourceLoading(false)
+        setSourceSaving(false)
+        setSourceError(null)
+        setSourceDraft('')
+        setSourceDirty(false)
+        setSourceConflict(false)
+        setSourceSnapshot(null)
+        setFlowHistory([])
+        setHistoryLimit(10)
+        setSelectedHistoryId(null)
+        setHistoryBusy(false)
+        sourceDirtyRef.current = false
+        sourceInfoRef.current = null
+        sourceRequestId.current += 1
         const controller = new AbortController()
         void load({ signal: controller.signal })
         return () => controller.abort()
@@ -1898,7 +2319,8 @@ window.__ModuleLoader__.load({
 
       useEffect(() => {
         busyRef.current = loading || refreshing || advancing || rollingBack || savingChecklist
-      }, [loading, refreshing, advancing, rollingBack, savingChecklist])
+          || sourceSaving || historyBusy
+      }, [loading, refreshing, advancing, rollingBack, savingChecklist, sourceSaving, historyBusy])
 
       const hasSnapshot = snapshot !== null
       useEffect(() => {
@@ -1919,6 +2341,20 @@ window.__ModuleLoader__.load({
         }
       }, [checkForFileUpdate, hasSnapshot])
 
+      // Load the raw source only while the viewer is open. Polling still uses
+      // getState; source text never bloats the five-second snapshot response.
+      useEffect(() => {
+        if (!sourceOpen) return
+        void loadSource()
+      }, [loadSource, snapshot?.readAt, snapshot?.revision, snapshot?.status, sourceOpen])
+
+      // Switching back to Flow follows the same external-change path as the
+      // poller: show the update prompt, do not replace Flow content silently.
+      useEffect(() => {
+        if (sourceOpen || !hasSnapshot) return
+        void checkForFileUpdate()
+      }, [checkForFileUpdate, hasSnapshot, sourceOpen])
+
       useEffect(() => {
         setEditingChecklists(previous => pruneEditingChecklists(previous, snapshot))
       }, [snapshot])
@@ -1930,14 +2366,103 @@ window.__ModuleLoader__.load({
       }, [copied])
 
       const onRefresh = useCallback(() => {
-        if (refreshing || advancing || rollingBack || savingChecklist) return
+        if (refreshing || advancing || rollingBack || savingChecklist || sourceSaving || historyBusy) return
         void load({ quiet: snapshot !== null })
-      }, [advancing, load, refreshing, rollingBack, savingChecklist, snapshot])
+      }, [advancing, historyBusy, load, refreshing, rollingBack, savingChecklist, snapshot, sourceSaving])
 
       const onPanelPointerDown = useCallback((event) => {
         if (isInteractiveEventTarget(event?.target)) return
         void checkForFileUpdate()
       }, [checkForFileUpdate])
+
+      const onShowFlow = useCallback(() => {
+        if (!sourceOpen) return
+        sourceRequestId.current += 1
+        setSourceLoading(false)
+        setSourceOpen(false)
+        setMessage(null)
+      }, [sourceOpen])
+
+      const onShowSource = useCallback(() => {
+        if (sourceOpen) return
+        setSourceOpen(true)
+        setMessage(null)
+      }, [sourceOpen])
+
+      const onSourceChange = useCallback((value) => {
+        const next = applySourceTextStyle(value, sourceStyleRef.current)
+        setSourceDraft(next)
+        const dirty = next !== (sourceInfoRef.current?.source ?? '')
+        sourceDirtyRef.current = dirty
+        setSourceDirty(dirty)
+      }, [])
+
+      const onSourceReload = useCallback(() => {
+        if (sourceSaving || sourceLoading) return
+        void loadSource({ discardDraft: true })
+      }, [loadSource, sourceLoading, sourceSaving])
+
+      const onSourceSave = useCallback(async () => {
+        if (sourceInfo === null || sourceSaving || sourceConflict || sourceDirtyRef.current !== true) return false
+        const id = ++sourceRequestId.current
+        setSourceSaving(true)
+        setSourceLoading(false)
+        setMessage(null)
+        setCopied(false)
+        try {
+          const result = await callRpc('saveSource', {
+            sessionId, source: sourceDraft, revision: sourceInfo.revision ?? null,
+          })
+          if (id !== sourceRequestId.current) return false
+          if (result?.ok === true) {
+            const savedSource = typeof result.source === 'string' ? result.source : sourceDraft
+            const savedRevision = typeof result.revision === 'string'
+              ? result.revision
+              : (typeof result.snapshot?.revision === 'string' ? result.snapshot.revision : null)
+            const nextInfo = {
+              exists: true,
+              source: savedSource,
+              revision: savedRevision,
+              workflowFile: typeof result.workflowFile === 'string'
+                ? result.workflowFile
+                : sourceInfo.workflowFile,
+            }
+            sourceInfoRef.current = nextInfo
+            setSourceInfo(nextInfo)
+            sourceStyleRef.current = sourceTextStyle(savedSource)
+            setSourceDraft(savedSource)
+            sourceDirtyRef.current = false
+            setSourceDirty(false)
+            setSourceConflict(false)
+            if (result.snapshot !== undefined) {
+              setSourceSnapshot(result.snapshot)
+              setUpdateAvailable(workflowSnapshotChanged(snapshotRef.current, result.snapshot))
+            }
+            if (result.snapshot?.status === 'ready') {
+              setMessage({ kind: 'success', text: t('source.saved') })
+              return true
+            }
+            setMessage({ kind: 'warn', text: t('source.savedNeedsFix') })
+            return false
+          }
+          if (result?.code === 'STALE_REVISION') {
+            setSourceConflict(true)
+            setMessage({ kind: 'error', text: t('source.conflict') })
+            return false
+          }
+          setMessage({ kind: 'error', text: `${t('source.failed')}${result?.message ?? ''}` })
+          return false
+        } catch (error) {
+          if (id !== sourceRequestId.current) return false
+          setMessage({ kind: 'error', text: `${t('source.failed')}${error instanceof Error ? error.message : String(error)}` })
+          return false
+        } finally {
+          if (id === sourceRequestId.current) setSourceSaving(false)
+        }
+      }, [
+        callRpc, sessionId, sourceConflict, sourceDraft, sourceInfo,
+        sourceSaving, t,
+      ])
 
       const uiState = snapshot?.state ?? null
       const activeStages = resolveActiveStages(uiState)
@@ -1952,8 +2477,10 @@ window.__ModuleLoader__.load({
         ? ''
         : shortPromptForStage(snapshot, uiState, selectedActive.id)
       const selectedPrompt = promptMode === 'short' ? selectedShortPrompt : selectedFullPrompt
-      const busy = advancing || rollingBack || savingChecklist
-      const checklistBusy = advancing || rollingBack || savingChecklist || refreshing
+      const busy = advancing || rollingBack || savingChecklist || sourceSaving || historyBusy
+      const checklistBusy = advancing || rollingBack || savingChecklist || refreshing || sourceSaving || historyBusy
+      const sourceViewSnapshot = sourceSnapshot ?? snapshot
+      const selectedHistory = flowHistory.find(entry => entry.id === selectedHistoryId) ?? flowHistory[0]
 
       const onSelectBranch = useCallback((stageId) => {
         setSelectedStageId(stageId)
@@ -2015,7 +2542,7 @@ window.__ModuleLoader__.load({
 
       const applyChecklist = useCallback(async (stageId, items) => {
         if (snapshot === null || snapshot.status !== 'ready' || typeof stageId !== 'string' || stageId === ''
-          || advancing || rollingBack || savingChecklist || refreshing) return false
+          || advancing || rollingBack || savingChecklist || refreshing || sourceSaving || historyBusy) return false
         const id = ++requestId.current
         setSavingChecklist(true)
         setRefreshing(false)
@@ -2046,7 +2573,7 @@ window.__ModuleLoader__.load({
         } finally {
           if (id === requestId.current) setSavingChecklist(false)
         }
-      }, [advancing, callRpc, refreshing, rollingBack, savingChecklist, sessionId, snapshot, t])
+      }, [advancing, callRpc, historyBusy, refreshing, rollingBack, savingChecklist, sessionId, snapshot, sourceSaving, t])
 
       const onChecklistToggle = useCallback((stageId, index, checked) => {
         const stage = snapshot?.state?.stages?.find(candidate => candidate.id === stageId)
@@ -2061,7 +2588,7 @@ window.__ModuleLoader__.load({
 
       const onAdvance = useCallback(async () => {
         if (snapshot === null || snapshot.status !== 'ready' || selectedActive === undefined
-          || advancing || rollingBack || savingChecklist || refreshing) return
+          || advancing || rollingBack || savingChecklist || refreshing || sourceSaving || historyBusy) return
         const id = ++requestId.current
         setAdvancing(true)
         setRefreshing(false)
@@ -2088,11 +2615,11 @@ window.__ModuleLoader__.load({
         } finally {
           if (id === requestId.current) setAdvancing(false)
         }
-      }, [advancing, callRpc, refreshing, rollingBack, savingChecklist, selectedActive, sessionId, snapshot, t])
+      }, [advancing, callRpc, historyBusy, refreshing, rollingBack, savingChecklist, selectedActive, sessionId, snapshot, sourceSaving, t])
 
       const onRollback = useCallback(async (stageId) => {
         if (snapshot === null || snapshot.status !== 'ready' || typeof stageId !== 'string' || stageId === ''
-          || advancing || rollingBack || savingChecklist || refreshing) return
+          || advancing || rollingBack || savingChecklist || refreshing || sourceSaving || historyBusy) return
         const id = ++requestId.current
         setRollingBack(true)
         setRefreshing(false)
@@ -2119,7 +2646,57 @@ window.__ModuleLoader__.load({
         } finally {
           if (id === requestId.current) setRollingBack(false)
         }
-      }, [advancing, callRpc, refreshing, rollingBack, savingChecklist, sessionId, snapshot, t])
+      }, [advancing, callRpc, historyBusy, refreshing, rollingBack, savingChecklist, sessionId, snapshot, sourceSaving, t])
+
+      const onHistorySelect = useCallback((versionId) => {
+        setSelectedHistoryId(versionId)
+      }, [])
+
+      const onHistoryRollback = useCallback(async (entry) => {
+        if (snapshot === null || entry === undefined || entry === null || historyBusy
+          || advancing || rollingBack || savingChecklist || refreshing || sourceSaving) return
+        const id = ++requestId.current
+        setHistoryBusy(true)
+        setRefreshing(false)
+        setCopied(false)
+        setMessage(null)
+        try {
+          const result = await callRpc('rollbackHistory', {
+            sessionId, versionId: entry.id, revision: snapshot.revision ?? null,
+          })
+          if (id !== requestId.current) return
+          if (result?.history !== undefined) {
+            const nextHistory = Array.isArray(result.history) ? result.history : []
+            setFlowHistory(nextHistory)
+            setSelectedHistoryId(nextHistory[0]?.id ?? null)
+          }
+          if (result?.ok === true) {
+            if (result.snapshot !== undefined) {
+              setSnapshot(result.snapshot)
+              setFatalError(null)
+            }
+            setUpdateAvailable(false)
+            if (!sourceDirtyRef.current) setSourceSnapshot(null)
+            setSelectedStageId(null)
+            const revision = typeof entry.revision === 'string' ? entry.revision.slice(0, 8) : ''
+            setMessage({ kind: 'success', text: `${t('history.rolledBack')}${revision}` })
+            return
+          }
+          if (result?.snapshot !== undefined) {
+            setUpdateAvailable(workflowSnapshotChanged(snapshotRef.current, result.snapshot))
+          }
+          if (result?.code === 'STALE_REVISION') {
+            setMessage({ kind: 'error', text: t('history.stale') })
+          } else {
+            setMessage({ kind: 'error', text: `${t('history.failed')}${result?.message ?? ''}` })
+          }
+        } catch (error) {
+          if (id !== requestId.current) return
+          setMessage({ kind: 'error', text: `${t('history.failed')}${error instanceof Error ? error.message : String(error)}` })
+        } finally {
+          if (id === requestId.current) setHistoryBusy(false)
+        }
+      }, [advancing, callRpc, historyBusy, refreshing, rollingBack, savingChecklist, sessionId, snapshot, sourceSaving, t])
 
       const status = snapshot?.status ?? (fatalError !== null ? 'transport-error' : loading ? 'loading' : 'unknown')
       // Every transient block below keeps a stable key. Without keys, showing
@@ -2140,7 +2717,32 @@ window.__ModuleLoader__.load({
             h('button', { type: 'button', className: 'dsh-wft-btn', onClick: onRefresh, disabled: refreshing }, t('action.retry')))))
       } else if (snapshot !== null) {
         if (message !== null) content.push(h(Notice, { key: 'notice-message', kind: message.kind }, message.text))
-        if (snapshot.status === 'missing') {
+        if (!sourceOpen && flowHistory.length > 0) {
+          content.push(h(HistoryControl, {
+            key: 'history', t, history: flowHistory, selectedId: selectedHistory?.id ?? null,
+            onSelect: onHistorySelect, onRollback: onHistoryRollback,
+            busy: busy || refreshing, rollingBack: historyBusy, historyLimit,
+          }))
+        }
+        if (sourceOpen) {
+          const diagnostic = sourceViewSnapshot
+          if (diagnostic?.status === 'fallback') {
+            content.push(h(Notice, { key: 'source-parse-fallback', kind: 'warn' },
+              t('state.readOnlyBody'),
+              h('span', { className: 'dsh-wft-alert-detail' }, diagnostic.error?.message ?? '')))
+          } else if (diagnostic && diagnostic.status !== 'missing'
+            && (diagnostic.status === 'error' || diagnostic.state === null)) {
+            content.push(h(Notice, { key: 'source-parse-error', kind: 'error' },
+              t('state.errorTitle'),
+              h('span', { className: 'dsh-wft-alert-detail' },
+                `${diagnostic.error?.message ?? 'Unknown workflow error'}${diagnostic.error?.code ? ` · ${diagnostic.error.code}` : ''}`)))
+          }
+          content.push(h(SourcePanel, {
+            key: 'source-panel', t, sourceInfo, loading: sourceLoading, saving: sourceSaving,
+            draft: sourceDraft, dirty: sourceDirty, conflict: sourceConflict, error: sourceError,
+            onChange: onSourceChange, onSave: onSourceSave, onReload: onSourceReload,
+          }))
+        } else if (snapshot.status === 'missing') {
           content.push(h('div', { key: 'missing', className: 'dsh-wft-empty', role: 'status', 'data-wf-missing': '' },
             h('div', { className: 'dsh-wft-empty-art' }, h(WorkflowIcon, { size: 27 })),
             h('h3', null, t('state.missingTitle')),
@@ -2197,6 +2799,7 @@ window.__ModuleLoader__.load({
           content.push(h(CurrentStage, {
             key: 'current', t, snapshot, active: selectedActive, prompt: selectedPrompt,
             promptMode, copied, advancing, rollingBack, refreshing, savingChecklist,
+            sourceBusy: sourceSaving || historyBusy,
             onCopy, onAdvance, onPromptModeChange,
           }))
           content.push(h(Notes, { key: 'notes', t, notes: state.notes }))
@@ -2206,11 +2809,15 @@ window.__ModuleLoader__.load({
 
       return h('div', {
         className: 'dsh-wft-root', 'data-wf-root': '', 'data-wf-status': status,
+        'data-wf-view': sourceOpen ? 'source' : 'flow',
         'aria-busy': loading || refreshing || busy ? 'true' : undefined,
         onPointerDown: onPanelPointerDown,
       },
       h('style', null, styles),
-      h(Header, { t, snapshot, refreshing: refreshing || loading || busy, onRefresh, updateAvailable }),
+      h(Header, {
+        t, snapshot, refreshing: refreshing || loading || busy, onRefresh, updateAvailable,
+        sourceOpen, onShowFlow, onShowSource,
+      }),
       h(PathRow, { t, snapshot }),
       ...content)
     }
@@ -2221,8 +2828,12 @@ window.__ModuleLoader__.load({
         advanceActionKey, transitionNotice, rollbackNotice, isCompleteState, resolveActiveStages,
         promptForStage, shortPromptForStage, checklistOf, checklistCounts, toggleChecklistItem,
         moveChecklistItem, normalizeChecklistDraft, toChecklistDraft, checklistSignature, pruneEditingChecklists,
+        sourceTextStyle, applySourceTextStyle, formatHistoryTime, historyStatusLabel, historyOptionLabel,
         workflowSnapshotChanged, isInteractiveEventTarget,
-        components: { Header, Stepper, BlockStepper, BranchSwitcher, CurrentStage, ChecklistRows, ChecklistEditor, StageRow },
+        components: {
+          Header, SourcePanel, HistoryControl, Stepper, BlockStepper, BranchSwitcher, CurrentStage,
+          ChecklistRows, ChecklistEditor, StageRow,
+        },
         STARTER_TEMPLATE, PARALLEL_TEMPLATE, messages: { zh, en },
       },
       apply(ctx) {
