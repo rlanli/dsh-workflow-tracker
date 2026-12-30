@@ -22,6 +22,7 @@ window.__ModuleLoader__.load({
       'update.action': '重新读取',
       'view.label': '面板视图',
       'view.flow': '流程',
+      'view.prompt': '提示词',
       'view.source': '源码',
       'source.heading': 'WORKFLOW.md 源码',
       'source.missing': '文件尚不存在。直接在下方编写内容并保存即可创建。',
@@ -40,6 +41,7 @@ window.__ModuleLoader__.load({
       'source.conflict': 'WORKFLOW.md 已在外部更新。你的草稿仍保留，但已过期；请点击“重新载入”获取最新版本。',
       'action.locked': '请等待当前操作完成',
       'history.title': '历史版本',
+      'history.toggle': '展开或收起历史版本',
       'history.hint': '流程每次加载新的源码前，会自动保留上一个版本。',
       'history.limitPrefix': '最多保留',
       'history.limitSuffix': ' 个',
@@ -53,6 +55,10 @@ window.__ModuleLoader__.load({
       'history.status.fallback': '只读降级',
       'history.status.error': '格式错误',
       'history.status.missing': '文件缺失',
+      'overview.title': '流程总览',
+      'overview.button': '总览',
+      'overview.close': '关闭总览',
+      'overview.locate': '选择并定位到该阶段',
       'action.retry': '重试',
       'state.loading': '正在读取 WORKFLOW.md…',
       'state.missingTitle': '尚未找到工作流文件',
@@ -73,7 +79,7 @@ window.__ModuleLoader__.load({
       'state.transportHint': '请确认插件已启用且 DSH 会话仍然有效，然后重试。',
       'summary.currentStage': '当前阶段',
       'summary.parallelBranch': '并行分支',
-      'summary.switchBranch': '选择要推进的分支',
+      'summary.switchBranch': '选择分支',
       'summary.doneLabel': '已完成',
       'summary.allDoneTitle': '所有阶段已完成',
       'summary.allDoneBody': '流程已走到终点。可以回顾交付物，或为下一轮开发更新 WORKFLOW.md。',
@@ -91,6 +97,7 @@ window.__ModuleLoader__.load({
       'status.active': '进行中',
       'status.pending': '未开始',
       'action.copy': '复制当前阶段提示词',
+      'action.copyPrompt': '复制提示词',
       'action.copyShort': '复制简短提示词',
       'action.copied': '已复制到剪贴板',
       'action.copyFailed': '复制失败，请选中上面的提示词后手动复制。',
@@ -100,6 +107,8 @@ window.__ModuleLoader__.load({
       'action.advancing': '正在写入 WORKFLOW.md…',
       'action.rollback': '回撤',
       'action.rollbackTitle': '回撤此阶段并回退依赖步骤',
+      'action.complete': '标记完成',
+      'action.completing': '正在完成…',
       'action.hint': '外部 AI 完成后，回到这里手动推进；展开阶段可维护小步骤，小步骤不会改变大步骤状态。外部工具改过 WORKFLOW.md 后，请先重新读取。',
       'notice.completed': '已完成：',
       'notice.next': ' → 当前阶段：',
@@ -154,6 +163,7 @@ window.__ModuleLoader__.load({
       'update.action': 'Reload',
       'view.label': 'Panel view',
       'view.flow': 'Flow',
+      'view.prompt': 'Prompt',
       'view.source': 'Source',
       'source.heading': 'WORKFLOW.md source',
       'source.missing': 'The file does not exist yet. Type directly below and save to create it.',
@@ -172,6 +182,7 @@ window.__ModuleLoader__.load({
       'source.conflict': 'WORKFLOW.md changed externally. Your draft is still here but is out of date; choose reload to fetch the latest source.',
       'action.locked': 'Wait for the current operation to finish',
       'history.title': 'History',
+      'history.toggle': 'Expand or collapse history',
       'history.hint': 'Each time Flow loads a changed source, the previous version is kept here.',
       'history.limitPrefix': 'Keep up to',
       'history.limitSuffix': '',
@@ -185,6 +196,10 @@ window.__ModuleLoader__.load({
       'history.status.fallback': 'Read-only fallback',
       'history.status.error': 'Invalid format',
       'history.status.missing': 'File missing',
+      'overview.title': 'Workflow overview',
+      'overview.button': 'Overview',
+      'overview.close': 'Close overview',
+      'overview.locate': 'Select and locate this stage',
       'action.retry': 'Try again',
       'state.loading': 'Reading WORKFLOW.md…',
       'state.missingTitle': 'No workflow file yet',
@@ -205,7 +220,7 @@ window.__ModuleLoader__.load({
       'state.transportHint': 'Check that the plugin is enabled and the DSH session is still live, then try again.',
       'summary.currentStage': 'Current stage',
       'summary.parallelBranch': 'Parallel branch',
-      'summary.switchBranch': 'Choose a branch to advance',
+      'summary.switchBranch': 'Choose branch',
       'summary.doneLabel': 'Done',
       'summary.allDoneTitle': 'Every stage is complete',
       'summary.allDoneBody': 'The workflow reached its end. Review the deliverables, or update WORKFLOW.md for the next round of work.',
@@ -223,6 +238,7 @@ window.__ModuleLoader__.load({
       'status.active': 'In progress',
       'status.pending': 'Pending',
       'action.copy': 'Copy current-stage prompt',
+      'action.copyPrompt': 'Copy prompt',
       'action.copyShort': 'Copy short prompt',
       'action.copied': 'Copied to clipboard',
       'action.copyFailed': 'Copy failed. Select the prompt above and copy it manually.',
@@ -232,6 +248,8 @@ window.__ModuleLoader__.load({
       'action.advancing': 'Writing WORKFLOW.md…',
       'action.rollback': 'Undo',
       'action.rollbackTitle': 'Roll back this stage and its dependent steps',
+      'action.complete': 'Mark done',
+      'action.completing': 'Marking done…',
       'action.hint': 'After an external AI finishes, return here to advance manually. Expand a stage to maintain its substeps; checking substeps never changes the stage status. If an external tool edits WORKFLOW.md, reload it first.',
       'notice.completed': 'Completed: ',
       'notice.next': ' → Current stage: ',
@@ -793,11 +811,23 @@ window.__ModuleLoader__.load({
       .dsh-wft-source-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
       .dsh-wft-source .dsh-wft-alert { margin: 0 0 9px; }
       .dsh-wft-history {
-        margin-top: 14px; padding: 11px 12px; border: 1px solid var(--dsw-alias-border-l1);
+        margin-top: 14px; border: 1px solid var(--dsw-alias-border-l1);
         border-radius: 12px; background: var(--dsw-alias-bg-layer-1);
       }
-      .dsh-wft-history-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
-      .dsh-wft-history-head .dsh-wft-section-title { margin: 0; }
+      .dsh-wft-history-details { padding: 9px 12px; }
+      .dsh-wft-history-summary {
+        display: flex; align-items: center; gap: 6px; cursor: pointer; list-style: none;
+        color: var(--dsw-alias-label-primary); font-size: 12px; font-weight: 650; line-height: 1.5;
+      }
+      .dsh-wft-history-summary::-webkit-details-marker { display: none; }
+      .dsh-wft-history-caret { flex: none; color: var(--dsw-alias-label-secondary); transition: transform .15s ease; }
+      .dsh-wft-history-details[open] .dsh-wft-history-caret { transform: rotate(90deg); }
+      .dsh-wft-history-count {
+        margin-left: auto; padding: 0 6px; border-radius: 999px;
+        color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-2);
+        font-size: 10.5px; font-variant-numeric: tabular-nums;
+      }
+      .dsh-wft-history-body { display: flex; flex-direction: column; gap: 8px; margin-top: 9px; }
       .dsh-wft-history-hint { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
       .dsh-wft-history-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
       .dsh-wft-history-select {
@@ -809,6 +839,85 @@ window.__ModuleLoader__.load({
       .dsh-wft-history-select:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
       .dsh-wft-history-select:disabled { opacity: .55; }
       .dsh-wft-history-row .dsh-wft-btn { width: auto; flex: none; min-height: 32px; padding: 5px 10px; font-size: 12px; }
+      .dsh-wft-overview-popover {
+        position: absolute; top: calc(100% + 6px); left: 16px; right: 16px; z-index: 30;
+        padding: 11px 12px 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 14px;
+        color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-1);
+        box-shadow: 0 10px 28px rgba(0, 0, 0, .28);
+      }
+      .dsh-wft-overview-popover-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+      .dsh-wft-overview-popover-head strong { font-size: 12px; font-weight: 650; }
+      .dsh-wft-overview-close {
+        appearance: none; display: inline-flex; align-items: center; justify-content: center;
+        width: 24px; height: 24px; padding: 0; border: 1px solid var(--dsw-alias-border-l1);
+        border-radius: 7px; color: var(--dsw-alias-label-secondary); background: transparent;
+        font-size: 16px; line-height: 1; cursor: pointer;
+      }
+      .dsh-wft-overview-close:hover { color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l2); }
+      .dsh-wft-overview-scroll { max-height: min(62vh, 460px); overflow: auto; padding: 2px 2px 0; }
+      .dsh-wft-map { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+      .dsh-wft-map-row { display: flex; justify-content: center; width: 100%; min-width: 0; }
+      .dsh-wft-map-link { display: block; flex: none; width: 1px; height: 11px; background: var(--dsw-alias-border-l2); }
+      .dsh-wft-map-node {
+        appearance: none; max-width: 100%; padding: 4px 8px;
+        border: 1px solid var(--dsw-alias-border-l1); border-radius: 7px;
+        color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2);
+        font: inherit; font-size: 11px; font-weight: 600; line-height: 1.4;
+        text-align: center; overflow-wrap: anywhere; cursor: pointer;
+      }
+      .dsh-wft-map-node:hover { border-color: var(--dsw-alias-border-l2); }
+      .dsh-wft-map-node.is-active {
+        border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 52%, var(--dsw-alias-border-l1));
+        color: var(--dsw-alias-brand-primary);
+        background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, var(--dsw-alias-bg-layer-1));
+      }
+      .dsh-wft-map-node.is-done { color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-2); }
+      .dsh-wft-map-node.is-pending {
+        color: var(--dsw-alias-label-secondary); background: transparent;
+        border-style: dashed;
+      }
+      .dsh-wft-map-node.is-selected { box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 22%, transparent); }
+      .dsh-wft-map-parallel { width: 100%; min-width: 0; }
+      .dsh-wft-map-branches {
+        position: relative; display: grid;
+        grid-template-columns: repeat(var(--wf-map-branches, 2), minmax(0, 1fr));
+        gap: 8px; padding: 12px 0;
+      }
+      .dsh-wft-map-branches::before, .dsh-wft-map-branches::after {
+        content: ''; position: absolute; left: calc(50% / var(--wf-map-branches, 2));
+        right: calc(50% / var(--wf-map-branches, 2)); height: 1px;
+        background: var(--dsw-alias-border-l2);
+      }
+      .dsh-wft-map-branches::before { top: 0; }
+      .dsh-wft-map-branches::after { bottom: 0; }
+      .dsh-wft-map-branch {
+        position: relative; display: flex; flex-direction: column; align-items: center;
+        gap: 0; min-width: 0;
+      }
+      .dsh-wft-map-branch::before, .dsh-wft-map-branch::after {
+        content: ''; position: absolute; left: 50%; width: 1px;
+        background: var(--dsw-alias-border-l2);
+      }
+      .dsh-wft-map-branch::before { top: -12px; height: 12px; }
+      .dsh-wft-map-branch::after { bottom: -12px; height: 12px; }
+      .dsh-wft-map-branch .dsh-wft-map-link { height: 10px; }
+      .dsh-wft-prompt-view {
+        margin-top: 14px; padding: 12px 13px 13px; border: 1px solid var(--dsw-alias-border-l1);
+        border-radius: 14px; background: linear-gradient(135deg,
+          color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, var(--dsw-alias-bg-layer-1)),
+          var(--dsw-alias-bg-layer-1) 58%);
+        display: flex; flex-direction: column; min-height: 0;
+      }
+      .dsh-wft-prompt-view .dsh-wft-branch-tabs { margin-top: 0; }
+      .dsh-wft-prompt-view-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+      .dsh-wft-prompt-view-head-main { min-width: 0; }
+      .dsh-wft-prompt-title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+      .dsh-wft-prompt-view-title { margin: 0; color: var(--dsw-alias-label-primary); font-size: 17px; font-weight: 650; line-height: 1.36; overflow-wrap: anywhere; }
+      .dsh-wft-prompt-copy { width: auto; flex: none; min-height: 32px; padding: 5px 10px; font-size: 12px; }
+      .dsh-wft-prompt-view .dsh-wft-prompt-fill { flex: 1 1 0; height: auto; min-height: 180px; max-height: none; }
+      .dsh-wft-prompt-empty { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 180px; }
+      .dsh-wft-prompt-empty h3 { margin: 0; font-size: 14px; font-weight: 650; }
+      .dsh-wft-prompt-empty p { margin: 4px 0 0; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.55; }
       .dsh-wft-root[data-wf-view="source"] { display: flex; flex-direction: column; overflow-y: hidden; }
       .dsh-wft-root[data-wf-view="source"] > .dsh-wft-head-wrap,
       .dsh-wft-root[data-wf-view="source"] > .dsh-wft-path-row,
@@ -829,6 +938,16 @@ window.__ModuleLoader__.load({
       .dsh-wft-root[data-wf-view="source"] .dsh-wft-source-loading {
         flex: 1 1 0; min-height: 140px; display: flex; align-items: center; justify-content: center;
       }
+      .dsh-wft-root[data-wf-view="prompt"] { display: flex; flex-direction: column; overflow-y: hidden; }
+      .dsh-wft-root[data-wf-view="prompt"] > .dsh-wft-head-wrap,
+      .dsh-wft-root[data-wf-view="prompt"] > .dsh-wft-path-row,
+      .dsh-wft-root[data-wf-view="prompt"] > .dsh-wft-alert { flex: none; }
+      .dsh-wft-root[data-wf-view="prompt"] > .dsh-wft-prompt-view { flex: 1 1 0; min-height: 0; }
+      .dsh-wft-root[data-wf-view="prompt"] .dsh-wft-branch-tabs,
+      .dsh-wft-root[data-wf-view="prompt"] .dsh-wft-prompt-view-head,
+      .dsh-wft-root[data-wf-view="prompt"] .dsh-wft-prompt-mode,
+      .dsh-wft-root[data-wf-view="prompt"] .dsh-wft-preview-head,
+      .dsh-wft-root[data-wf-view="prompt"] .dsh-wft-incomplete { flex: none; }
       .dsh-wft-path-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 12px; min-width: 0; }
       .dsh-wft-path {
         display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 2px 7px;
@@ -1104,6 +1223,25 @@ window.__ModuleLoader__.load({
         background: color-mix(in srgb, var(--dsw-alias-brand-primary) 7%, transparent);
       }
       .dsh-wft-step-rollback:disabled { opacity: .42; cursor: not-allowed; }
+      .dsh-wft-step-advance {
+        appearance: none; flex: none; display: inline-flex; align-items: center; gap: 4px;
+        padding: 1px 7px; border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 36%, var(--dsw-alias-border-l1));
+        border-radius: 999px; color: var(--dsw-alias-brand-primary);
+        background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, transparent);
+        font-size: 10.5px; font-weight: 650; line-height: 1.65; cursor: pointer;
+        transition: color .15s ease, border-color .15s ease, background-color .15s ease;
+      }
+      .dsh-wft-step-advance:hover:not(:disabled) {
+        border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 56%, var(--dsw-alias-border-l1));
+        background: color-mix(in srgb, var(--dsw-alias-brand-primary) 13%, transparent);
+      }
+      .dsh-wft-step-advance:disabled { opacity: .48; cursor: not-allowed; }
+      .dsh-wft-step.is-selectable { cursor: pointer; }
+      .dsh-wft-step.is-selectable:hover .dsh-wft-step-body { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 4%, transparent); border-radius: 9px; }
+      .dsh-wft-step.is-selected .dsh-wft-step-body {
+        outline: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 48%, var(--dsw-alias-border-l1));
+        outline-offset: 3px; border-radius: 8px;
+      }
       .dsh-wft-stage-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
       .dsh-wft-checklist-toggle {
         appearance: none; display: inline-flex; align-items: center; gap: 5px;
@@ -1768,15 +1906,24 @@ window.__ModuleLoader__.load({
       const {
         t, stage, expanded = false, onToggleStage, savingChecklist = false, checklistBusy = false,
         editingChecklist = false, readOnly = false, onChecklistToggle, onChecklistSave,
-        onChecklistEditingChange, onRollback, canRollback,
+        onChecklistEditingChange, onRollback, canRollback, onAdvance, canAdvance,
+        advancing = false, selected = false, onSelectStage,
       } = props
       const checklist = checklistOf(stage)
       const counts = checklistCounts(checklist)
       const panelId = `dsh-wft-checklist-panel-${stage.id}`
+      const selectable = stage.status === 'active' && typeof onSelectStage === 'function'
       return h('li', {
-        className: `dsh-wft-step is-${stage.status}`,
+        className: `dsh-wft-step is-${stage.status}${selected ? ' is-selected' : ''}${selectable ? ' is-selectable' : ''}`,
         'data-wf-stage': stage.id, 'data-wf-stage-status': stage.status,
+        'data-wf-stage-selected': selected ? 'true' : undefined,
         'aria-current': stage.status === 'active' ? 'step' : undefined,
+        onClick: selectable
+          ? event => {
+            if (isInteractiveEventTarget(event?.target)) return
+            onSelectStage(stage.id)
+          }
+          : undefined,
       },
       h('span', { className: `dsh-wft-marker is-${stage.status}`, 'aria-hidden': true },
         stage.status === 'done' ? h(CheckIcon, { size: 14 }) : String(stage.index + 1)),
@@ -1786,7 +1933,24 @@ window.__ModuleLoader__.load({
           h(Badge, { t, status: stage.status })),
         h('div', { className: 'dsh-wft-step-meta' },
           h('span', { className: 'dsh-wft-step-id' }, stage.id),
-          h(RollbackButton, { t, stage, onRollback, canRollback })),
+          stage.status === 'active' && typeof onAdvance === 'function'
+            ? h('button', {
+              type: 'button', className: 'dsh-wft-step-advance',
+              onClick: event => {
+                event?.stopPropagation?.()
+                onAdvance(stage.id)
+              },
+              disabled: canAdvance === false || advancing === true,
+              title: readOnly ? t('state.readOnlyTitle') : t('action.complete'),
+              'aria-label': `${t('action.complete')} ${stage.title}`,
+              'aria-busy': advancing === true ? 'true' : undefined,
+              'data-wf-step-advance': stage.id,
+            },
+            advancing === true
+              ? h('span', { className: 'dsh-wft-spinner dsh-wft-inline-spinner', 'aria-hidden': true })
+              : h(CheckIcon, { size: 11 }),
+            advancing === true ? t('action.completing') : t('action.complete'))
+            : h(RollbackButton, { t, stage, onRollback, canRollback })),
         h('div', { className: 'dsh-wft-stage-tools' },
           h('button', {
             type: 'button', className: 'dsh-wft-checklist-toggle',
@@ -1892,66 +2056,95 @@ window.__ModuleLoader__.load({
       return h('section', {
         className: 'dsh-wft-history', 'data-wf-history': '', 'aria-label': t('history.title'),
       },
-      h('div', { className: 'dsh-wft-history-head' },
-        h('h3', { className: 'dsh-wft-section-title' }, t('history.title')),
-        h('p', { className: 'dsh-wft-history-hint' },
-          `${t('history.hint')} ${t('history.limitPrefix')} ${historyLimit}${t('history.limitSuffix')}.`)),
-      h('div', { className: 'dsh-wft-history-row' },
-        h('select', {
-          className: 'dsh-wft-history-select', value: selected.id,
-          onChange: event => onSelect?.(event.target.value), disabled: busy,
-          'aria-label': t('history.select'), 'data-wf-history-select': '',
-        }, ...entries.map(entry => h('option', {
-          key: entry.id, value: entry.id,
-        }, historyOptionLabel(entry, t)))),
-        h('button', {
-          type: 'button', className: 'dsh-wft-btn dsh-wft-btn-primary',
-          onClick: () => onRollback?.(selected), disabled: busy,
-          'data-wf-history-rollback': '', 'aria-busy': rollingBack ? 'true' : undefined,
+      h('details', { className: 'dsh-wft-history-details' },
+        h('summary', {
+          className: 'dsh-wft-history-summary', title: t('history.toggle'), 'data-wf-history-toggle': '',
         },
-        rollingBack ? h('span', { className: 'dsh-wft-spinner dsh-wft-inline-spinner', 'aria-hidden': true }) : h(RefreshIcon, { size: 14 }),
-        rollingBack ? t('history.rollingBack') : t('history.rollback'))))
+        h(ChevronIcon, { className: 'dsh-wft-history-caret' }),
+        h('span', { className: 'dsh-wft-history-summary-title' }, t('history.title')),
+        h('span', { className: 'dsh-wft-history-count' }, String(entries.length))),
+        h('div', { className: 'dsh-wft-history-body' },
+          h('p', { className: 'dsh-wft-history-hint' },
+            `${t('history.hint')} ${t('history.limitPrefix')} ${historyLimit}${t('history.limitSuffix')}.`),
+          h('div', { className: 'dsh-wft-history-row' },
+            h('select', {
+              className: 'dsh-wft-history-select', value: selected.id,
+              onChange: event => onSelect?.(event.target.value), disabled: busy,
+              'aria-label': t('history.select'), 'data-wf-history-select': '',
+            }, ...entries.map(entry => h('option', {
+              key: entry.id, value: entry.id,
+            }, historyOptionLabel(entry, t)))),
+            h('button', {
+              type: 'button', className: 'dsh-wft-btn dsh-wft-btn-primary',
+              onClick: () => onRollback?.(selected), disabled: busy,
+              'data-wf-history-rollback': '', 'aria-busy': rollingBack ? 'true' : undefined,
+            },
+            rollingBack ? h('span', { className: 'dsh-wft-spinner dsh-wft-inline-spinner', 'aria-hidden': true }) : h(RefreshIcon, { size: 14 }),
+            rollingBack ? t('history.rollingBack') : t('history.rollback'))))))
     }
 
     function Header({
       t, snapshot, refreshing, onRefresh, updateAvailable = false,
-      sourceOpen = false, onShowFlow, onShowSource,
+      view = 'flow', onSelectView, overviewOpen = false, onToggleOverview, overviewContent = null,
     }) {
       const title = snapshot?.state?.project ?? snapshot?.projectDirectoryName ?? t('tab.title')
-      const showViews = typeof onShowFlow === 'function' && typeof onShowSource === 'function'
+      const showViews = typeof onSelectView === 'function'
+      const showOverview = view === 'flow' && typeof onToggleOverview === 'function' && overviewContent !== null
       const refreshButton = h('button', {
         type: 'button', className: 'dsh-wft-icon-btn', onClick: onRefresh, disabled: refreshing,
         title: t('action.refresh'), 'aria-label': t('action.refresh'), 'data-wf-refresh': '',
       }, h(RefreshIcon, { className: refreshing ? 'dsh-wft-spin' : undefined }), h('span', null, t('action.refreshShort')))
+      const overviewButton = showOverview
+        ? h('button', {
+          type: 'button',
+          className: `dsh-wft-icon-btn${overviewOpen === true ? ' is-active' : ''}`,
+          onClick: onToggleOverview, 'aria-expanded': overviewOpen === true ? 'true' : 'false',
+          'aria-controls': 'dsh-wft-overview-popover',
+          title: overviewOpen === true ? t('overview.close') : t('overview.button'),
+          'data-wf-overview-toggle': '',
+        }, h(WorkflowIcon, { size: 13 }), h('span', null, t('overview.button')))
+        : null
       return h('header', { className: 'dsh-wft-head-wrap' },
         h('div', { className: 'dsh-wft-head' },
           h('div', { className: 'dsh-wft-head-main' },
             h('div', { className: 'dsh-wft-eyebrow' }, h(WorkflowIcon, { size: 13 }), t('head.eyebrow')),
             h('h2', { className: 'dsh-wft-project' }, title)),
-          sourceOpen === true ? null : h('div', { className: 'dsh-wft-head-actions' }, refreshButton)),
+          view === 'source' ? null : h('div', { className: 'dsh-wft-head-actions' }, overviewButton, refreshButton)),
         showViews
           ? h('div', {
             className: 'dsh-wft-view-tabs', role: 'group', 'aria-label': t('view.label'), 'data-wf-view-tabs': '',
-          }, ...['flow', 'source'].map(view => {
-            const selected = (view === 'source') === (sourceOpen === true)
+          }, ...['flow', 'prompt', 'source'].map(candidate => {
+            const selected = candidate === view
             return h('button', {
-              key: view, type: 'button',
+              key: candidate, type: 'button',
               className: `dsh-wft-view-tab${selected ? ' is-selected' : ''}`,
-              onClick: view === 'source' ? onShowSource : onShowFlow,
+              onClick: () => onSelectView(candidate),
               'aria-pressed': selected ? 'true' : 'false',
-              'data-wf-view-tab': view,
-              ...(view === 'source' ? { 'data-wf-source-toggle': '' } : {}),
-            }, t(view === 'source' ? 'view.source' : 'view.flow'))
+              'data-wf-view-tab': candidate,
+            }, t(`view.${candidate}`))
           }))
           : null,
-        sourceOpen === true || updateAvailable !== true
+        view === 'source' || updateAvailable !== true
           ? null
           : h('button', {
             type: 'button', className: 'dsh-wft-update', onClick: onRefresh, disabled: refreshing,
             title: t('action.refresh'), 'aria-label': `${t('update.available')}，${t('update.action')}`,
             'data-wf-update': '',
           }, h(RefreshIcon, { size: 14 }), h('span', null, t('update.available')),
-          h('span', { className: 'dsh-wft-update-action' }, t('update.action'))))
+          h('span', { className: 'dsh-wft-update-action' }, t('update.action'))),
+        showOverview && overviewOpen === true
+          ? h('div', {
+            id: 'dsh-wft-overview-popover', className: 'dsh-wft-overview-popover',
+            role: 'dialog', 'aria-label': t('overview.title'), 'data-wf-overview-popover': '',
+          },
+          h('div', { className: 'dsh-wft-overview-popover-head' },
+            h('strong', null, t('overview.title')),
+            h('button', {
+              type: 'button', className: 'dsh-wft-overview-close', onClick: onToggleOverview,
+              'aria-label': t('overview.close'), 'data-wf-overview-close': '',
+            }, '×')),
+          h('div', { className: 'dsh-wft-overview-scroll' }, overviewContent))
+          : null)
     }
 
     function PathRow({ t, snapshot }) {
@@ -1977,76 +2170,125 @@ window.__ModuleLoader__.load({
       return h('span', { className: `dsh-wft-badge dsh-wft-badge-${status}` }, t(`status.${status}`))
     }
 
-    function CurrentStage({
-      t, snapshot, active, prompt, promptMode = 'full', copied, advancing, rollingBack,
-      refreshing, savingChecklist = false, sourceBusy = false, onCopy, onAdvance, onPromptModeChange,
+    function OverviewMap({ t, state, selectedId = null, onSelectStage }) {
+      const stageById = new Map(state.stages.map(stage => [stage.id, stage]))
+      const blocks = state.version === 2 && Array.isArray(state.blocks)
+        ? state.blocks
+        : state.stages.map(stage => ({ type: 'stage', stageId: stage.id }))
+      const node = (stage, key = stage.id) => h('button', {
+        key, type: 'button',
+        className: `dsh-wft-map-node is-${stage.status}${stage.id === selectedId ? ' is-selected' : ''}`,
+        onClick: () => onSelectStage?.(stage.id),
+        title: t('overview.locate'), 'aria-label': `${t('overview.locate')} ${stage.title}`,
+        'aria-pressed': stage.id === selectedId ? 'true' : 'false', 'data-wf-map-stage': stage.id,
+      }, stage.title)
+      const elements = []
+      blocks.forEach((block, blockIndex) => {
+        const keyBase = block.id ?? block.stageId ?? blockIndex
+        if (blockIndex > 0) {
+          elements.push(h('span', {
+            key: `map-link-${keyBase}`, className: 'dsh-wft-map-link', 'aria-hidden': true,
+          }))
+        }
+        if (block.type === 'stage') {
+          const stage = stageById.get(block.stageId)
+          if (stage !== undefined) {
+            elements.push(h('div', { key: `map-stage-${stage.id}`, className: 'dsh-wft-map-row' }, node(stage)))
+          }
+          return
+        }
+        const branches = Array.isArray(block.branches) ? block.branches : []
+        elements.push(h('div', {
+          key: `map-parallel-${block.id}`, className: 'dsh-wft-map-parallel',
+          'data-wf-map-parallel': block.id,
+        },
+        h('div', {
+          className: 'dsh-wft-map-branches',
+          style: { '--wf-map-branches': String(Math.max(branches.length, 1)) },
+        }, branches.map(branch => {
+          const stages = (Array.isArray(branch.stageIds) ? branch.stageIds : [])
+            .map(id => stageById.get(id)).filter(stage => stage !== undefined)
+          return h('div', {
+            key: branch.id, className: 'dsh-wft-map-branch', 'data-wf-map-branch': branch.id,
+          }, stages.flatMap((stage, index) => [
+            index > 0
+              ? h('span', { key: `map-link-${branch.id}-${stage.id}`, className: 'dsh-wft-map-link', 'aria-hidden': true })
+              : null,
+            node(stage),
+          ].filter(Boolean)))
+        }))))
+      })
+      return h('div', {
+        className: 'dsh-wft-map', 'data-wf-map': '', role: 'group', 'aria-label': t('overview.title'),
+      }, elements)
+    }
+
+    function PromptPanel({
+      t, snapshot, activeStages, selectedId, prompt, promptMode = 'full', copied,
+      onSelectBranch, onPromptModeChange, onCopy,
     }) {
       const { state } = snapshot
+      const active = activeStages.find(stage => stage.id === selectedId) ?? activeStages[0]
       if (active === undefined) {
         const allDone = state.counts.done === state.stages.length
-        return h('section', { className: 'dsh-wft-current', 'data-wf-current-stage': '' },
-          h('div', { className: 'dsh-wft-complete' },
-            h('span', { className: 'dsh-wft-complete-icon', 'aria-hidden': true }, h(CheckIcon, { size: 17 })),
-            h('div', null,
-              h('h3', null, t(allDone ? 'summary.allDoneTitle' : 'summary.noActiveTitle')),
-              h('p', null, t(allDone ? 'summary.allDoneBody' : 'summary.noActiveBody')))))
+        return h('section', {
+          className: 'dsh-wft-prompt-view is-empty', 'data-wf-prompt-view': '', 'aria-label': t('summary.preview'),
+        },
+        h('div', { className: 'dsh-wft-prompt-empty' },
+          h('span', { className: 'dsh-wft-complete-icon', 'aria-hidden': true }, h(CheckIcon, { size: 17 })),
+          h('div', null,
+            h('h3', null, t(allDone ? 'summary.allDoneTitle' : 'summary.noActiveTitle')),
+            h('p', null, t(allDone ? 'summary.allDoneBody' : 'summary.noActiveBody')))))
       }
-      const readOnly = snapshot.status !== 'ready'
-      const missing = Array.isArray(active.missingFields) ? active.missingFields : []
       const mode = promptMode === 'short' ? 'short' : 'full'
+      const missing = Array.isArray(active.missingFields) ? active.missingFields : []
       const kicker = state.version === 2 && active.blockType === 'parallel'
         ? `${t('summary.parallelBranch')} · ${active.branchTitle} · ${active.branchStageIndex + 1} / ${active.branchStageCount}`
         : `${t('summary.currentStage')} · ${active.index + 1} / ${state.stages.length}`
-      return h('section', { className: 'dsh-wft-current', 'data-wf-current-stage': active.id },
-        h('div', { className: 'dsh-wft-current-top' },
+      return h('section', {
+        className: 'dsh-wft-prompt-view', 'data-wf-prompt-view': active.id, 'aria-label': t('summary.preview'),
+      },
+      h(BranchSwitcher, { t, activeStages, selectedId: active.id, onSelect: onSelectBranch }),
+      h('div', { className: 'dsh-wft-prompt-view-head' },
+        h('div', { className: 'dsh-wft-prompt-view-head-main' },
           h('span', { className: 'dsh-wft-kicker' }, kicker),
-          h(Badge, { t, status: active.status })),
-        h('h3', { className: 'dsh-wft-current-title' }, active.title),
-        active.goal ? h('p', { className: 'dsh-wft-goal' }, active.goal) : null,
-        missing.length > 0
-          ? h('div', { className: 'dsh-wft-incomplete', role: 'status' },
-            `${t('summary.incomplete')} ${missing.map(field => t(`field.${field}`)).join(t('list.sep'))}`)
-          : null,
-        h('div', { className: 'dsh-wft-prompt-mode', 'data-wf-prompt-mode': mode },
-          h('span', { className: 'dsh-wft-prompt-mode-label' }, t('summary.promptMode')),
-          h('div', { className: 'dsh-wft-prompt-mode-tabs', role: 'group', 'aria-label': t('summary.promptMode') },
-            ...['full', 'short'].map(candidate => h('button', {
-              key: candidate, type: 'button',
-              className: `dsh-wft-prompt-mode-tab${mode === candidate ? ' is-selected' : ''}`,
-              onClick: () => onPromptModeChange?.(candidate),
-              'aria-pressed': mode === candidate ? 'true' : 'false',
-              'data-wf-prompt-mode-tab': candidate,
-            }, t(candidate === 'short' ? 'summary.promptShort' : 'summary.promptFull'))))),
-        h('div', { className: 'dsh-wft-preview-head' },
-          h('span', { className: 'dsh-wft-preview-title' }, t(mode === 'short' ? 'summary.shortPreview' : 'summary.preview')),
-          h('span', { className: 'dsh-wft-preview-meta' }, t(mode === 'short' ? 'summary.promptShortMeta' : 'summary.previewMeta'))),
-        h('pre', {
-          className: 'dsh-wft-prompt', tabIndex: 0, 'data-wf-prompt': '',
-          'aria-label': t(mode === 'short' ? 'summary.shortPreview' : 'summary.preview'), 'aria-readonly': true,
-        }, prompt),
-        h('div', { className: 'dsh-wft-actions' },
-          h('button', {
-            type: 'button', onClick: onCopy, disabled: typeof prompt !== 'string' || prompt.length === 0,
-            className: `dsh-wft-btn dsh-wft-btn-primary${copied ? ' dsh-wft-is-copied' : ''}`,
-            'data-wf-copy': '', 'data-copied': copied ? 'true' : 'false',
-          }, h(copied ? CheckIcon : CopyIcon), t(copied ? 'action.copied' : (mode === 'short' ? 'action.copyShort' : 'action.copy'))),
-          h('button', {
-            type: 'button', onClick: onAdvance,
-            disabled: readOnly || advancing || rollingBack || refreshing || savingChecklist || sourceBusy,
-            title: readOnly
-              ? t('state.readOnlyTitle')
-              : (sourceBusy ? t('action.locked') : undefined),
-            className: 'dsh-wft-btn', 'data-wf-advance': '', 'aria-busy': advancing ? 'true' : undefined,
-          }, advancing ? h('span', { className: 'dsh-wft-spinner dsh-wft-inline-spinner', 'aria-hidden': true }) : h(CheckIcon, { size: 14 }),
-          advancing ? t('action.advancing') : t(advanceActionKey(state, active))),
-          h('span', { className: 'dsh-wft-sr-only', role: 'status', 'aria-live': 'polite' }, copied ? t('action.copied') : '')),
-        h('p', { className: 'dsh-wft-hint' }, t('action.hint')))
+          h('div', { className: 'dsh-wft-prompt-title-row' },
+            h('h3', { className: 'dsh-wft-prompt-view-title' }, active.title),
+            h(Badge, { t, status: active.status }))),
+        h('button', {
+          type: 'button', onClick: onCopy, disabled: typeof prompt !== 'string' || prompt.length === 0,
+          className: `dsh-wft-btn dsh-wft-btn-primary dsh-wft-prompt-copy${copied ? ' dsh-wft-is-copied' : ''}`,
+          'data-wf-copy': '', 'data-copied': copied ? 'true' : 'false',
+        }, h(copied ? CheckIcon : CopyIcon), t(copied ? 'action.copied' : 'action.copyPrompt'))),
+      missing.length > 0
+        ? h('div', { className: 'dsh-wft-incomplete', role: 'status' },
+          `${t('summary.incomplete')} ${missing.map(field => t(`field.${field}`)).join(t('list.sep'))}`)
+        : null,
+      h('div', { className: 'dsh-wft-prompt-mode', 'data-wf-prompt-mode': mode },
+        h('span', { className: 'dsh-wft-prompt-mode-label' }, t('summary.promptMode')),
+        h('div', { className: 'dsh-wft-prompt-mode-tabs', role: 'group', 'aria-label': t('summary.promptMode') },
+          ...['full', 'short'].map(candidate => h('button', {
+            key: candidate, type: 'button',
+            className: `dsh-wft-prompt-mode-tab${mode === candidate ? ' is-selected' : ''}`,
+            onClick: () => onPromptModeChange?.(candidate),
+            'aria-pressed': mode === candidate ? 'true' : 'false',
+            'data-wf-prompt-mode-tab': candidate,
+          }, t(candidate === 'short' ? 'summary.promptShort' : 'summary.promptFull'))))),
+      h('div', { className: 'dsh-wft-preview-head' },
+        h('span', { className: 'dsh-wft-preview-title' }, t(mode === 'short' ? 'summary.shortPreview' : 'summary.preview')),
+        h('span', { className: 'dsh-wft-preview-meta' }, t(mode === 'short' ? 'summary.promptShortMeta' : 'summary.previewMeta'))),
+      h('pre', {
+        className: 'dsh-wft-prompt dsh-wft-prompt-fill', tabIndex: 0, 'data-wf-prompt': '',
+        'aria-label': t(mode === 'short' ? 'summary.shortPreview' : 'summary.preview'), 'aria-readonly': true,
+      }, prompt),
+      h('span', { className: 'dsh-wft-sr-only', role: 'status', 'aria-live': 'polite' }, copied ? t('action.copied') : ''))
     }
 
     function Stepper({
       t, state, onRollback, canRollback, expandedStages = {}, onToggleStage,
       revision, savingChecklist = false, checklistBusy = false, editingChecklists = {},
       readOnly = false, onChecklistToggle, onChecklistSave, onChecklistEditingChange,
+      selectedStageId = null, onSelectStage, onAdvance, canAdvance, advancingStageId = null,
     }) {
       return h('section', { className: 'dsh-wft-section', 'aria-label': t('steps.title') },
         h('h3', { className: 'dsh-wft-section-title' }, t('steps.title')),
@@ -2055,6 +2297,8 @@ window.__ModuleLoader__.load({
           onToggleStage, savingChecklist, checklistBusy, readOnly,
           editingChecklist: editingChecklists[stage.id] === true,
           onChecklistToggle, onChecklistSave, onChecklistEditingChange, onRollback, canRollback,
+          selected: selectedStageId === stage.id, onSelectStage, onAdvance, canAdvance,
+          advancing: advancingStageId === stage.id,
         }))))
     }
 
@@ -2062,6 +2306,7 @@ window.__ModuleLoader__.load({
       t, state, onRollback, canRollback, expandedStages = {}, onToggleStage,
       revision, savingChecklist = false, checklistBusy = false, editingChecklists = {},
       readOnly = false, onChecklistToggle, onChecklistSave, onChecklistEditingChange,
+      selectedStageId = null, onSelectStage, onAdvance, canAdvance, advancingStageId = null,
     }) {
       const stageById = new Map(state.stages.map(stage => [stage.id, stage]))
       const renderStageRow = (stage) => h(StageRow, {
@@ -2069,6 +2314,8 @@ window.__ModuleLoader__.load({
         onToggleStage, savingChecklist, checklistBusy, readOnly,
         editingChecklist: editingChecklists[stage.id] === true,
         onChecklistToggle, onChecklistSave, onChecklistEditingChange, onRollback, canRollback,
+        selected: selectedStageId === stage.id, onSelectStage, onAdvance, canAdvance,
+        advancing: advancingStageId === stage.id,
       })
       return h('section', { className: 'dsh-wft-section', 'aria-label': t('steps.title') },
         h('h3', { className: 'dsh-wft-section-title' }, t('steps.title')),
@@ -2139,6 +2386,7 @@ window.__ModuleLoader__.load({
       const [message, setMessage] = useState(null)
       const [copied, setCopied] = useState(false)
       const [advancing, setAdvancing] = useState(false)
+      const [advancingStageId, setAdvancingStageId] = useState(null)
       const [rollingBack, setRollingBack] = useState(false)
       const [savingChecklist, setSavingChecklist] = useState(false)
       const [selectedStageId, setSelectedStageId] = useState(null)
@@ -2146,7 +2394,7 @@ window.__ModuleLoader__.load({
       const [editingChecklists, setEditingChecklists] = useState({})
       const [promptMode, setPromptMode] = useState('full')
       const [updateAvailable, setUpdateAvailable] = useState(false)
-      const [sourceOpen, setSourceOpen] = useState(false)
+      const [view, setView] = useState('flow')
       const [sourceInfo, setSourceInfo] = useState(null)
       const [sourceLoading, setSourceLoading] = useState(false)
       const [sourceSaving, setSourceSaving] = useState(false)
@@ -2159,7 +2407,10 @@ window.__ModuleLoader__.load({
       const [historyLimit, setHistoryLimit] = useState(10)
       const [selectedHistoryId, setSelectedHistoryId] = useState(null)
       const [historyBusy, setHistoryBusy] = useState(false)
+      const [overviewOpen, setOverviewOpen] = useState(false)
       const requestId = useRef(0)
+      const rootRef = useRef(null)
+      const viewScrollRef = useRef({ flow: 0, prompt: 0, source: 0 })
       const sourceRequestId = useRef(0)
       const sourceDirtyRef = useRef(false)
       const sourceInfoRef = useRef(null)
@@ -2168,6 +2419,7 @@ window.__ModuleLoader__.load({
       const snapshotRef = useRef(null)
       const busyRef = useRef(true)
       const sessionRef = useRef(sessionId)
+      const sourceOpen = view === 'source'
 
       const callRpc = useCallback(async (method, args, signal) => {
         const result = await connection.rpc.call('/api', `${RPC_PREFIX}${method}`, { args }, signal)
@@ -2281,6 +2533,7 @@ window.__ModuleLoader__.load({
         setMessage(null)
         setCopied(false)
         setAdvancing(false)
+        setAdvancingStageId(null)
         setRollingBack(false)
         setSavingChecklist(false)
         setSelectedStageId(null)
@@ -2288,7 +2541,7 @@ window.__ModuleLoader__.load({
         setEditingChecklists({})
         setPromptMode('full')
         setUpdateAvailable(false)
-        setSourceOpen(false)
+        setView('flow')
         setSourceInfo(null)
         setSourceLoading(false)
         setSourceSaving(false)
@@ -2301,6 +2554,9 @@ window.__ModuleLoader__.load({
         setHistoryLimit(10)
         setSelectedHistoryId(null)
         setHistoryBusy(false)
+        setOverviewOpen(false)
+        viewScrollRef.current = { flow: 0, prompt: 0, source: 0 }
+        if (rootRef.current !== null && rootRef.current !== undefined) rootRef.current.scrollTop = 0
         sourceDirtyRef.current = false
         sourceInfoRef.current = null
         sourceRequestId.current += 1
@@ -2356,6 +2612,47 @@ window.__ModuleLoader__.load({
       }, [checkForFileUpdate, hasSnapshot, sourceOpen])
 
       useEffect(() => {
+        const root = rootRef.current
+        if (root === null || root === undefined) return undefined
+        const target = viewScrollRef.current[view] ?? 0
+        const restore = () => {
+          if (rootRef.current === root) root.scrollTop = target
+        }
+        restore()
+        if (typeof requestAnimationFrame !== 'function') return undefined
+        const frame = requestAnimationFrame(restore)
+        return () => {
+          if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame)
+        }
+      }, [view])
+
+      useEffect(() => {
+        if (!overviewOpen || typeof document === 'undefined') return undefined
+        const onPointerDown = (event) => {
+          const target = event?.target
+          if (target !== null && target !== undefined && typeof target.closest === 'function'
+            && (target.closest('[data-wf-overview-toggle]') !== null
+              || target.closest('[data-wf-overview-popover]') !== null)) return
+          setOverviewOpen(false)
+        }
+        const onKeyDown = (event) => {
+          if (event.key === 'Escape') setOverviewOpen(false)
+        }
+        document.addEventListener('pointerdown', onPointerDown)
+        document.addEventListener('keydown', onKeyDown)
+        return () => {
+          document.removeEventListener('pointerdown', onPointerDown)
+          document.removeEventListener('keydown', onKeyDown)
+        }
+      }, [overviewOpen])
+
+      useEffect(() => {
+        if (overviewOpen && (snapshot?.state === null || snapshot?.state === undefined)) {
+          setOverviewOpen(false)
+        }
+      }, [overviewOpen, snapshot?.state])
+
+      useEffect(() => {
         setEditingChecklists(previous => pruneEditingChecklists(previous, snapshot))
       }, [snapshot])
 
@@ -2375,19 +2672,21 @@ window.__ModuleLoader__.load({
         void checkForFileUpdate()
       }, [checkForFileUpdate])
 
-      const onShowFlow = useCallback(() => {
-        if (!sourceOpen) return
-        sourceRequestId.current += 1
-        setSourceLoading(false)
-        setSourceOpen(false)
+      const onSelectView = useCallback((nextView) => {
+        if (nextView !== 'flow' && nextView !== 'prompt' && nextView !== 'source') return
+        if (nextView === view) return
+        const root = rootRef.current
+        if (root !== null && root !== undefined && typeof root.scrollTop === 'number') {
+          viewScrollRef.current[view] = root.scrollTop
+        }
+        if (view === 'source') {
+          sourceRequestId.current += 1
+          setSourceLoading(false)
+        }
+        setOverviewOpen(false)
+        setView(nextView)
         setMessage(null)
-      }, [sourceOpen])
-
-      const onShowSource = useCallback(() => {
-        if (sourceOpen) return
-        setSourceOpen(true)
-        setMessage(null)
-      }, [sourceOpen])
+      }, [view])
 
       const onSourceChange = useCallback((value) => {
         const next = applySourceTextStyle(value, sourceStyleRef.current)
@@ -2479,6 +2778,7 @@ window.__ModuleLoader__.load({
       const selectedPrompt = promptMode === 'short' ? selectedShortPrompt : selectedFullPrompt
       const busy = advancing || rollingBack || savingChecklist || sourceSaving || historyBusy
       const checklistBusy = advancing || rollingBack || savingChecklist || refreshing || sourceSaving || historyBusy
+      const canAdvance = snapshot?.status === 'ready' && !busy && !refreshing
       const sourceViewSnapshot = sourceSnapshot ?? snapshot
       const selectedHistory = flowHistory.find(entry => entry.id === selectedHistoryId) ?? flowHistory[0]
 
@@ -2487,6 +2787,28 @@ window.__ModuleLoader__.load({
         setCopied(false)
         setMessage(null)
       }, [])
+
+      const onLocateStage = useCallback((stageId) => {
+        setSelectedStageId(stageId)
+        setCopied(false)
+        setMessage(null)
+        setOverviewOpen(false)
+        const root = rootRef.current
+        if (root === null || root === undefined || typeof root.querySelector !== 'function') return
+        const scroll = () => {
+          const row = root.querySelector(`[data-wf-stage="${stageId}"]`)
+          if (row !== null && typeof row.scrollIntoView === 'function') {
+            row.scrollIntoView({ block: 'center', behavior: 'smooth' })
+          }
+        }
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(scroll)
+        else scroll()
+      }, [])
+
+      const onToggleOverview = useCallback(() => {
+        if (snapshot?.state === null || snapshot?.state === undefined) return
+        setOverviewOpen(previous => !previous)
+      }, [snapshot?.state])
 
       const onPromptModeChange = useCallback((mode) => {
         if (mode !== 'full' && mode !== 'short') return
@@ -2586,16 +2908,18 @@ window.__ModuleLoader__.load({
         return applyChecklist(stageId, normalizeChecklistDraft(items))
       }, [applyChecklist])
 
-      const onAdvance = useCallback(async () => {
-        if (snapshot === null || snapshot.status !== 'ready' || selectedActive === undefined
+      const onAdvance = useCallback(async (stageId) => {
+        const target = activeStages.find(stage => stage.id === stageId)
+        if (snapshot === null || snapshot.status !== 'ready' || target === undefined
           || advancing || rollingBack || savingChecklist || refreshing || sourceSaving || historyBusy) return
         const id = ++requestId.current
         setAdvancing(true)
+        setAdvancingStageId(target.id)
         setRefreshing(false)
         setCopied(false)
         setMessage(null)
         try {
-          const result = await callRpc('advanceStage', { sessionId, stageId: selectedActive.id, revision: snapshot.revision })
+          const result = await callRpc('advanceStage', { sessionId, stageId: target.id, revision: snapshot.revision })
           if (id !== requestId.current) return
           if (result.snapshot !== undefined) {
             setSnapshot(result.snapshot)
@@ -2613,9 +2937,12 @@ window.__ModuleLoader__.load({
           if (id !== requestId.current) return
           setMessage({ kind: 'error', text: `${t('notice.advanceFailed')}${error instanceof Error ? error.message : String(error)}` })
         } finally {
-          if (id === requestId.current) setAdvancing(false)
+          if (id === requestId.current) {
+            setAdvancing(false)
+            setAdvancingStageId(null)
+          }
         }
-      }, [advancing, callRpc, historyBusy, refreshing, rollingBack, savingChecklist, selectedActive, sessionId, snapshot, sourceSaving, t])
+      }, [activeStages, advancing, callRpc, historyBusy, refreshing, rollingBack, savingChecklist, sessionId, snapshot, sourceSaving, t])
 
       const onRollback = useCallback(async (stageId) => {
         if (snapshot === null || snapshot.status !== 'ready' || typeof stageId !== 'string' || stageId === ''
@@ -2717,7 +3044,7 @@ window.__ModuleLoader__.load({
             h('button', { type: 'button', className: 'dsh-wft-btn', onClick: onRefresh, disabled: refreshing }, t('action.retry')))))
       } else if (snapshot !== null) {
         if (message !== null) content.push(h(Notice, { key: 'notice-message', kind: message.kind }, message.text))
-        if (!sourceOpen && flowHistory.length > 0) {
+        if (view === 'flow' && flowHistory.length > 0) {
           content.push(h(HistoryControl, {
             key: 'history', t, history: flowHistory, selectedId: selectedHistory?.id ?? null,
             onSelect: onHistorySelect, onRollback: onHistoryRollback,
@@ -2741,6 +3068,17 @@ window.__ModuleLoader__.load({
             key: 'source-panel', t, sourceInfo, loading: sourceLoading, saving: sourceSaving,
             draft: sourceDraft, dirty: sourceDirty, conflict: sourceConflict, error: sourceError,
             onChange: onSourceChange, onSave: onSourceSave, onReload: onSourceReload,
+          }))
+        } else if (view === 'prompt' && snapshot.state !== null) {
+          if (snapshot.status === 'fallback') {
+            content.push(h(Notice, { key: 'notice-fallback', kind: 'warn' },
+              t('state.readOnlyBody'),
+              h('span', { className: 'dsh-wft-alert-detail' }, snapshot.error?.message ?? '')))
+          }
+          content.push(h(PromptPanel, {
+            key: 'prompt-panel', t, snapshot, activeStages, selectedId: selectedActiveId,
+            prompt: selectedPrompt, promptMode, copied,
+            onSelectBranch, onPromptModeChange, onCopy,
           }))
         } else if (snapshot.status === 'missing') {
           content.push(h('div', { key: 'missing', className: 'dsh-wft-empty', role: 'status', 'data-wf-missing': '' },
@@ -2782,41 +3120,40 @@ window.__ModuleLoader__.load({
               h('div', { className: 'dsh-wft-meter-fill', style: { width: `${percent}%` } }))))
           content.push(state.version === 2 && Array.isArray(state.blocks)
             ? h(BlockStepper, {
-              key: 'steps', t, state, onRollback, canRollback: snapshot.status === 'ready' && !busy && !refreshing,
+              key: 'steps', t, state, onRollback, canRollback: canAdvance,
               expandedStages, onToggleStage, revision: snapshot.revision, savingChecklist, checklistBusy,
               editingChecklists, readOnly: snapshot.status !== 'ready',
               onChecklistToggle, onChecklistSave, onChecklistEditingChange,
+              selectedStageId: selectedActiveId, onSelectStage: onSelectBranch, onAdvance, canAdvance, advancingStageId,
             })
             : h(Stepper, {
-              key: 'steps', t, state, onRollback, canRollback: snapshot.status === 'ready' && !busy && !refreshing,
+              key: 'steps', t, state, onRollback, canRollback: canAdvance,
               expandedStages, onToggleStage, revision: snapshot.revision, savingChecklist, checklistBusy,
               editingChecklists, readOnly: snapshot.status !== 'ready',
               onChecklistToggle, onChecklistSave, onChecklistEditingChange,
+              selectedStageId: selectedActiveId, onSelectStage: onSelectBranch, onAdvance, canAdvance, advancingStageId,
             }))
-          content.push(h(BranchSwitcher, {
-            key: 'branches', t, activeStages, selectedId: selectedActiveId, onSelect: onSelectBranch,
-          }))
-          content.push(h(CurrentStage, {
-            key: 'current', t, snapshot, active: selectedActive, prompt: selectedPrompt,
-            promptMode, copied, advancing, rollingBack, refreshing, savingChecklist,
-            sourceBusy: sourceSaving || historyBusy,
-            onCopy, onAdvance, onPromptModeChange,
-          }))
           content.push(h(Notes, { key: 'notes', t, notes: state.notes }))
           content.push(h('div', { key: 'footer', className: 'dsh-wft-footer' }, h(ShieldIcon), h('span', null, t('footer'))))
         }
       }
 
+      const overviewContent = snapshot?.state !== null && snapshot?.state !== undefined
+        ? h(OverviewMap, {
+          t, state: snapshot.state, selectedId: selectedActiveId, onSelectStage: onLocateStage,
+        })
+        : null
+
       return h('div', {
-        className: 'dsh-wft-root', 'data-wf-root': '', 'data-wf-status': status,
-        'data-wf-view': sourceOpen ? 'source' : 'flow',
+        ref: rootRef, className: 'dsh-wft-root', 'data-wf-root': '', 'data-wf-status': status,
+        'data-wf-view': view,
         'aria-busy': loading || refreshing || busy ? 'true' : undefined,
         onPointerDown: onPanelPointerDown,
       },
       h('style', null, styles),
       h(Header, {
         t, snapshot, refreshing: refreshing || loading || busy, onRefresh, updateAvailable,
-        sourceOpen, onShowFlow, onShowSource,
+        view, onSelectView, overviewOpen, onToggleOverview, overviewContent,
       }),
       h(PathRow, { t, snapshot }),
       ...content)
@@ -2831,7 +3168,8 @@ window.__ModuleLoader__.load({
         sourceTextStyle, applySourceTextStyle, formatHistoryTime, historyStatusLabel, historyOptionLabel,
         workflowSnapshotChanged, isInteractiveEventTarget,
         components: {
-          Header, SourcePanel, HistoryControl, Stepper, BlockStepper, BranchSwitcher, CurrentStage,
+          Header, SourcePanel, HistoryControl, OverviewMap, PromptPanel, Stepper, BlockStepper,
+          BranchSwitcher,
           ChecklistRows, ChecklistEditor, StageRow,
         },
         STARTER_TEMPLATE, PARALLEL_TEMPLATE, messages: { zh, en },

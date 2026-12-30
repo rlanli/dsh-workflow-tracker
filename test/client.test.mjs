@@ -436,7 +436,7 @@ test('selected parallel branch uses its own prompt and active-stage resolution k
   assert.notEqual(messages.zh['steps.parallelHint'], messages.en['steps.parallelHint'])
 })
 
-test('parallel group, branch switch and current-stage card render the expected accessible tree', () => {
+test('parallel group, branch switch and compact overview map render the expected tree', () => {
   const t = key => messages.zh[key] ?? key
   const atGroup = parseWorkflow(UI_V2)
   const stepper = expandTree(components.BlockStepper({ t, state: atGroup }))
@@ -468,24 +468,24 @@ test('parallel group, branch switch and current-stage card render the expected a
   tabs[0].props.onClick()
   assert.deepEqual(selected, ['B1'])
 
-  const b2 = afterA.state.stages.find(stage => stage.id === 'B2')
-  const card = expandTree(components.CurrentStage({
-    t,
-    snapshot: { status: 'ready', state: afterA.state, prompts: { B2: 'prompt-B2' } },
-    active: b2,
-    prompt: 'prompt-B2',
-    copied: false,
-    advancing: false,
-    refreshing: false,
-    onCopy() {},
-    onAdvance() {},
+  const mapSelections = []
+  const map = expandTree(components.OverviewMap({
+    t, state: afterA.state, selectedId: 'B2', onSelectStage: id => mapSelections.push(id),
   }))
-  const [current] = collectElements(card, node => node.props?.['data-wf-current-stage'] !== undefined)
-  assert.equal(current.props['data-wf-current-stage'], 'B2')
-  const [prompt] = collectElements(card, node => node.props?.['data-wf-prompt'] !== undefined)
-  assert.equal(textContent(prompt), 'prompt-B2')
-  assert.match(textContent(card), /并行分支 · 分支二 · 1 \/ 2/)
-  assert.match(textContent(card), /标记完成并进入下一阶段/)
+  const mapStages = collectElements(map, node => node.props?.['data-wf-map-stage'] !== undefined)
+  assert.equal(mapStages.length, afterA.state.stages.length)
+  const [b2Node] = collectElements(map, node => node.props?.['data-wf-map-stage'] === 'B2')
+  assert.equal(b2Node.props['aria-pressed'], 'true')
+  assert.equal(textContent(b2Node), afterA.state.stages.find(stage => stage.id === 'B2').title)
+  b2Node.props.onClick()
+  assert.deepEqual(mapSelections, ['B2'])
+  assert.equal(collectElements(map, node => node.props?.['data-wf-map-parallel'] !== undefined).length, 1)
+  assert.deepEqual(
+    collectElements(map, node => node.props?.['data-wf-map-branch'] !== undefined).map(node => node.props['data-wf-map-branch']),
+    ['b1', 'b2'],
+  )
+  assert.equal(collectElements(map, node => node.props?.['data-wf-overview-advance'] !== undefined).length, 0)
+  assert.equal(collectElements(map, node => node.props?.['data-wf-overview-prompt'] !== undefined).length, 0)
 })
 
 test('rollback feedback names the target, current stage and dependent steps', () => {
@@ -542,30 +542,46 @@ test('completed stages render a rollback button and invoke rollback with their s
   v2Buttons[1].props.onClick()
   assert.deepEqual(v2Rolled, ['B1'])
 
-  const active = afterB1.state.stages.find(stage => stage.id === 'C1')
-  const card = expandTree(components.CurrentStage({
-    t,
-    snapshot: { status: 'ready', state: afterB1.state, prompts: { C1: 'prompt-C1' } },
-    active,
-    prompt: 'prompt-C1',
-    copied: false,
-    advancing: false,
-    rollingBack: true,
-    refreshing: false,
-    onCopy() {},
-    onAdvance() {},
-  }))
-  const [advanceButton] = collectElements(card, node => node.props?.['data-wf-advance'] !== undefined)
-  assert.equal(advanceButton.props.disabled, true)
   assert.match(
     readFileSync(new URL('../client.js', import.meta.url), 'utf8'),
     /callRpc\('rollbackStage', \{ sessionId, stageId, revision: snapshot\.revision \}\)/,
   )
 })
 
+test('active stages can be selected and marked done inline from the step list', () => {
+  const t = key => messages.zh[key] ?? key
+  const parsed = parseWorkflow(STARTER_TEMPLATE)
+  const selected = []
+  const advanced = []
+  const tree = expandTree(components.Stepper({
+    t, state: parsed, selectedStageId: 'plan', canAdvance: true,
+    onSelectStage: id => selected.push(id),
+    onAdvance: id => advanced.push(id),
+  }))
+  const [row] = collectElements(tree, node => node.props?.['data-wf-stage'] === 'plan')
+  assert.equal(row.props['data-wf-stage-selected'], 'true')
+  row.props.onClick({ target: { closest: () => null } })
+  assert.deepEqual(selected, ['plan'])
+  row.props.onClick({ target: { closest: () => ({}) } })
+  assert.deepEqual(selected, ['plan'])
+  const [advance] = collectElements(tree, node => node.props?.['data-wf-step-advance'] === 'plan')
+  assert.equal(advance.props.disabled, false)
+  assert.match(textContent(advance), /标记完成/)
+  advance.props.onClick()
+  assert.deepEqual(advanced, ['plan'])
+
+  const busyTree = expandTree(components.Stepper({
+    t, state: parsed, selectedStageId: 'plan', canAdvance: false, advancingStageId: 'plan',
+    onAdvance: id => advanced.push(id),
+  }))
+  const [busyAdvance] = collectElements(busyTree, node => node.props?.['data-wf-step-advance'] === 'plan')
+  assert.equal(busyAdvance.props.disabled, true)
+  assert.match(textContent(busyAdvance), /正在完成/)
+})
+
 test('dynamic panel content keeps stable keys so notice changes cannot remount the step list', () => {
   const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
-  for (const key of ['notice-message', 'notice-fallback', 'meter', 'steps', 'branches', 'current', 'notes', 'footer']) {
+  for (const key of ['notice-message', 'notice-fallback', 'history', 'meter', 'steps', 'prompt-panel', 'notes', 'footer']) {
     assert.match(source, new RegExp(`key: '${key}'`), `missing stable key: ${key}`)
   }
 })
@@ -701,32 +717,30 @@ test('checklist edit rows expose add, edit, reorder, remove, save and cancel cal
   assert.deepEqual(events.at(-1), ['cancel'])
 })
 
-test('current-stage card switches between full and short prompts and copies the selected version', () => {
+test('prompt panel switches full/short prompts, copies the selected version and shares branch selection', () => {
   const t = key => messages.zh[key] ?? key
   const afterA = advanceWorkflowText(UI_V2_START, { expectedStageId: 'A' })
-  const b2 = afterA.state.stages.find(stage => stage.id === 'B2')
+  const activeStages = resolveActiveStages(afterA.state)
   const modes = []
+  const selected = []
+  let copies = 0
   const cardProps = {
     t,
-    snapshot: {
-      status: 'ready',
-      state: afterA.state,
-      prompts: { B2: '完整提示词内容' },
-      shortPrompts: { B2: '简短提示词内容' },
-    },
-    active: b2,
+    snapshot: { status: 'ready', state: afterA.state },
+    activeStages,
+    selectedId: 'B2',
     prompt: '简短提示词内容',
     promptMode: 'short',
     copied: false,
-    advancing: false,
-    rollingBack: false,
-    refreshing: false,
-    savingChecklist: false,
-    onCopy() {},
-    onAdvance() {},
+    onCopy() { copies += 1 },
+    onSelectBranch: id => selected.push(id),
     onPromptModeChange: mode => modes.push(mode),
   }
-  const card = expandTree(components.CurrentStage(cardProps))
+  const card = expandTree(components.PromptPanel(cardProps))
+  const branchTabs = collectElements(card, node => node.props?.['data-wf-branch-tab'] !== undefined)
+  assert.deepEqual(branchTabs.map(node => node.props['data-wf-branch-tab']), ['B1', 'B2'])
+  branchTabs[0].props.onClick()
+  assert.deepEqual(selected, ['B1'])
   const tabs = collectElements(card, node => node.props?.['data-wf-prompt-mode-tab'] !== undefined)
   assert.deepEqual(tabs.map(node => node.props['data-wf-prompt-mode-tab']), ['full', 'short'])
   assert.equal(tabs[0].props['aria-pressed'], 'false')
@@ -734,18 +748,21 @@ test('current-stage card switches between full and short prompts and copies the 
   tabs[0].props.onClick()
   assert.deepEqual(modes, ['full'])
   const [copy] = collectElements(card, node => node.props?.['data-wf-copy'] !== undefined)
-  assert.equal(textContent(copy), '复制简短提示词')
+  assert.equal(textContent(copy), '复制提示词')
+  copy.props.onClick()
+  assert.equal(copies, 1)
   const [prompt] = collectElements(card, node => node.props?.['data-wf-prompt'] !== undefined)
   assert.equal(textContent(prompt), '简短提示词内容')
   assert.match(textContent(card), /简短提示词预览/)
   assert.match(textContent(card), /只给下一步/)
+  assert.match(textContent(card), /并行分支 · 分支二 · 1 \/ 2/)
+  assert.equal(collectElements(card, node => node.props?.['data-wf-advance'] !== undefined).length, 0)
 
-  const [advance] = collectElements(card, node => node.props?.['data-wf-advance'] !== undefined)
-  assert.equal(advance.props.disabled, false)
-  const busyCard = expandTree(components.CurrentStage({ ...cardProps, sourceBusy: true }))
-  const [busyAdvance] = collectElements(busyCard, node => node.props?.['data-wf-advance'] !== undefined)
-  assert.equal(busyAdvance.props.disabled, true)
-  assert.equal(busyAdvance.props.title, '请等待当前操作完成')
+  const empty = expandTree(components.PromptPanel({
+    ...cardProps, activeStages: [], selectedId: null, prompt: '', promptMode: 'full',
+  }))
+  assert.match(textContent(empty), /当前没有进行中的阶段/)
+  assert.equal(collectElements(empty, node => node.props?.['data-wf-prompt'] !== undefined).length, 0)
 })
 
 test('panel checklist mutations send the complete list with the displayed revision', () => {
@@ -889,35 +906,71 @@ test('source panel keeps unsaved drafts, reports conflicts and reloads only on r
   assert.equal(editor.props.value, '正在修改的源码')
 })
 
-test('header exposes always-switchable flow and source views', () => {
+test('header exposes always-switchable flow, prompt and source views', () => {
   const t = key => messages.zh[key] ?? key
   const selections = []
   const base = {
     t, snapshot: { state: { project: '项目' } }, refreshing: false, onRefresh() {},
-    onShowFlow: () => selections.push('flow'),
-    onShowSource: () => selections.push('source'),
+    onSelectView: view => selections.push(view),
   }
   let tree = expandTree(components.Header(base))
   let tabs = collectElements(tree, node => node.props?.['data-wf-view-tab'] !== undefined)
-  assert.deepEqual(tabs.map(tab => tab.props['data-wf-view-tab']), ['flow', 'source'])
-  assert.deepEqual(tabs.map(tab => textContent(tab)), ['流程', '源码'])
+  assert.deepEqual(tabs.map(tab => tab.props['data-wf-view-tab']), ['flow', 'prompt', 'source'])
+  assert.deepEqual(tabs.map(tab => textContent(tab)), ['流程', '提示词', '源码'])
   assert.equal(tabs[0].props['aria-pressed'], 'true')
   assert.equal(tabs[1].props['aria-pressed'], 'false')
+  assert.equal(tabs[2].props['aria-pressed'], 'false')
   assert.notEqual(tabs[0].props.disabled, true)
   assert.notEqual(tabs[1].props.disabled, true)
   tabs[1].props.onClick()
+  tabs[2].props.onClick()
   tabs[0].props.onClick()
-  assert.deepEqual(selections, ['source', 'flow'])
+  assert.deepEqual(selections, ['prompt', 'source', 'flow'])
   assert.equal(collectElements(tree, node => node.props?.['data-wf-refresh'] !== undefined).length, 1)
 
-  tree = expandTree(components.Header({ ...base, sourceOpen: true, updateAvailable: true }))
+  tree = expandTree(components.Header({ ...base, view: 'prompt', updateAvailable: true }))
+  tabs = collectElements(tree, node => node.props?.['data-wf-view-tab'] !== undefined)
+  assert.equal(tabs[1].props['aria-pressed'], 'true')
+  assert.equal(collectElements(tree, node => node.props?.['data-wf-refresh'] !== undefined).length, 1)
+  assert.equal(collectElements(tree, node => node.props?.['data-wf-update'] !== undefined).length, 1)
+
+  tree = expandTree(components.Header({ ...base, view: 'source', updateAvailable: true }))
   tabs = collectElements(tree, node => node.props?.['data-wf-view-tab'] !== undefined)
   assert.equal(tabs[0].props['aria-pressed'], 'false')
-  assert.equal(tabs[1].props['aria-pressed'], 'true')
+  assert.equal(tabs[2].props['aria-pressed'], 'true')
   assert.notEqual(tabs[0].props.disabled, true)
   assert.notEqual(tabs[1].props.disabled, true)
   assert.equal(collectElements(tree, node => node.props?.['data-wf-refresh'] !== undefined).length, 0)
   assert.equal(collectElements(tree, node => node.props?.['data-wf-update'] !== undefined).length, 0)
+})
+
+test('header overview button opens a compact top-bar popover only in flow view', () => {
+  const t = key => messages.zh[key] ?? key
+  const toggles = []
+  const base = {
+    t, snapshot: { state: { project: '项目' } }, refreshing: false, onRefresh() {}, onSelectView() {},
+    onToggleOverview: () => toggles.push('toggle'), overviewContent: '流程关系图',
+  }
+  let tree = expandTree(components.Header(base))
+  let [toggle] = collectElements(tree, node => node.props?.['data-wf-overview-toggle'] !== undefined)
+  assert.equal(textContent(toggle), '总览')
+  assert.equal(toggle.props['aria-expanded'], 'false')
+  assert.equal(collectElements(tree, node => node.props?.['data-wf-overview-popover'] !== undefined).length, 0)
+  toggle.props.onClick()
+  assert.deepEqual(toggles, ['toggle'])
+
+  tree = expandTree(components.Header({ ...base, overviewOpen: true }))
+  const [popover] = collectElements(tree, node => node.props?.['data-wf-overview-popover'] !== undefined)
+  assert.equal(popover.props.role, 'dialog')
+  assert.match(textContent(popover), /流程总览/)
+  assert.match(textContent(popover), /流程关系图/)
+  const [close] = collectElements(tree, node => node.props?.['data-wf-overview-close'] !== undefined)
+  close.props.onClick()
+  assert.deepEqual(toggles, ['toggle', 'toggle'])
+
+  tree = expandTree(components.Header({ ...base, view: 'prompt', overviewOpen: true }))
+  assert.equal(collectElements(tree, node => node.props?.['data-wf-overview-toggle'] !== undefined).length, 0)
+  assert.equal(collectElements(tree, node => node.props?.['data-wf-overview-popover'] !== undefined).length, 0)
 })
 
 test('panel source and history wiring uses deferred Flow reloads and revision-protected writes', () => {
@@ -938,20 +991,35 @@ test('panel source and history wiring uses deferred Flow reloads and revision-pr
   assert.match(source, /result\?\.code === 'STALE_REVISION'/)
   assert.match(source, /setSourceConflict\(true\)/)
   assert.match(source, /key: 'source-panel'/)
-  assert.match(source, /sourceOpen, onShowFlow, onShowSource/)
-  assert.match(source, /'data-wf-view': sourceOpen \? 'source' : 'flow'/)
-  assert.match(source, /content\.push\(h\(SourcePanel,[\s\S]*?\}\)\)\s*\} else if \(snapshot\.status === 'missing'\)/)
+  assert.match(source, /view, onSelectView/)
+  assert.match(source, /'data-wf-view': view/)
+  assert.match(source, /content\.push\(h\(SourcePanel,[\s\S]*?\}\)\)\s*\} else if \(view === 'prompt'/)
   assert.match(source, /diagnostic && diagnostic\.status !== 'missing'/)
-  assert.match(source, /sourceOpen === true \? null : h\('div', \{ className: 'dsh-wft-head-actions' \}, refreshButton\)/)
+  assert.match(source, /view === 'source' \? null : h\('div', \{ className: 'dsh-wft-head-actions' \}, overviewButton, refreshButton\)/)
   assert.match(source, /\.dsh-wft-root\[data-wf-view="source"\] \{ display: flex; flex-direction: column; overflow-y: hidden; \}/)
   assert.match(source, /\[data-wf-view="source"\] \.dsh-wft-source-editor,[\s\S]*?flex: 1 1 0; height: auto; min-height: 180px; max-height: none;/)
   assert.match(source, /if \(sourceOpen \|\| !hasSnapshot\) return[\s\S]*?void checkForFileUpdate\(\)/)
 
-  assert.match(source, /if \(!sourceOpen && flowHistory\.length > 0\) \{/)
+  assert.match(source, /if \(view === 'flow' && flowHistory\.length > 0\) \{/)
   assert.match(source, /h\(HistoryControl, \{[\s\S]*?onRollback: onHistoryRollback/)
   assert.match(source, /callRpc\('rollbackHistory', \{\s*sessionId, versionId: entry\.id, revision: snapshot\.revision \?\? null,/)
   assert.match(source, /setFlowHistory\(nextHistory\)/)
   assert.match(source, /setHistoryBusy\(true\)/)
+
+  assert.match(source, /\.\.\.\['flow', 'prompt', 'source'\]\.map/)
+  assert.match(source, /if \(view === 'prompt' && snapshot\.state !== null\) \{/)
+  assert.match(source, /h\(PromptPanel, \{[\s\S]*?onSelectBranch, onPromptModeChange, onCopy/)
+  assert.match(source, /onSelectStage: onSelectBranch, onAdvance, canAdvance, advancingStageId/)
+  assert.match(source, /data-wf-step-advance/)
+  assert.match(source, /const overviewContent = snapshot\?\.state !== null[\s\S]*?h\(OverviewMap,/)
+  assert.match(source, /overviewOpen, onToggleOverview, overviewContent/)
+  assert.match(source, /data-wf-overview-toggle/)
+  assert.match(source, /data-wf-overview-popover/)
+  assert.match(source, /viewScrollRef\.current\[view\] = root\.scrollTop/)
+  assert.match(source, /if \(rootRef\.current === root\) root\.scrollTop = target/)
+  assert.match(source, /if \(overviewOpen && \(snapshot\?\.state === null/)
+  assert.match(source, /\.dsh-wft-root\[data-wf-view="prompt"\] \{ display: flex; flex-direction: column; overflow-y: hidden; \}/)
+  assert.match(source, /\.dsh-wft-prompt-view \.dsh-wft-prompt-fill \{[^}]*max-height: none;/)
 })
 
 test('history control lists recent versions and invokes rollback for the selected entry', () => {
