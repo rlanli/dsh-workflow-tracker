@@ -1,7 +1,7 @@
 {
   "name": "dsh-workflow-tracker",
-  "version": "0.4.0",
-  "description": "Track a project's WORKFLOW.md stages in the DSH right sidebar and copy self-contained prompts for external AI assistants.",
+  "version": "0.5.0",
+  "description": "Track WORKFLOW.md stages in the DSH sidebar, copy prompts, and provide the Workflow Copilot agent mode.",
   "type": "module",
   "main": "./index.js",
   "exports": {
@@ -48,14 +48,15 @@
     }
   },
   "engines": {
-    "dsh": "^0.3.0-rc.5 || ^0.4.0-alpha.2"
+    "dsh": "^0.4.0-rc.1"
   },
   "keywords": [
     "deepseek-harness",
     "dsh",
     "dsh-plugin",
     "workflow",
-    "workflow-tracker"
+    "workflow-tracker",
+    "agent-preset"
   ],
   "repository": {
     "type": "git",

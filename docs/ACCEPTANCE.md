@@ -109,3 +109,16 @@ E:\workspace\dsh_work\dsh-workflow-tracker
 - 新增当前项目本地工作文件 `WORKFLOW.md`（version 2，共 9 个阶段，含三个并行分支、整合与验收）；解析结果为 `status: ready`、`warnings: []`、首个 active 为 `plan`。该文件已在 `.gitignore` 中登记（`git check-ignore -v WORKFLOW.md` 命中 `/WORKFLOW.md`），不会被 Git 跟踪。
 - 空状态复制模板已扩充为两个入口：详细三阶段模板和并行任务示例；两者均通过解析、无阶段说明缺失，模板内容包含完整目标/边界/产出/验收和小步骤清单。
 - 修复本地 `pnpm run release:minor` 在 pnpm 12 下的打包错误：`npm_execpath` 可能是原生 `pnpm.exe`，发布脚本不再固定用 Node 启动它；新增 `scripts/release-pack.mjs` 并验证 `pnpm run release` 可生成 0.4.0 的完整 `dist` 产物。
+
+## 2026-12-29 0.5.0：「工作流协作」模式合并与自动更新提示
+
+本次版本更新目标：把独立模式包合并进同一个 `dsh-workflow-tracker` 分发包，并改进 Workflow 面板重读与文件变化提示。
+
+- 版本和兼容范围调整为 `0.5.0`、`engines.dsh: ^0.4.0-rc.1`；当前运行的 Desktop DSH 实测版本为 `0.4.0-rc.1`。
+- 将原独立模式包中的 `preset-workflow-copilot` 配置完整合并进 tracker 的 `cordis.patch.yml`，保留 `config.id: workflow-copilot`、名称「工作流协作」、persona 文本、内置工具和平台条件。
+- 迁移前先从 `desktop` profile 移除独立包 `dsh-workflow-copilot-mode`，避免两个 bundle 同时声明同一 preset；随后重载 tracker。
+- 重载后 `plugin_manager` 返回 `application: applied`；`include:preset-workflow-copilot` 与 `include:dsh-workflow-tracker` 均为 `enabled: true`、`fiberPhase: active`，`@deepseek-ai/dsh-agent-preset` 配置列表中存在 `include:preset-workflow-copilot`。
+- 面板侧边栏新增粘性顶部项目栏和常驻「重新读取」按钮；面板可见时每 5 秒检查一次 `WORKFLOW.md` 的 revision，窗口重新聚焦、页面恢复可见或点击面板非交互区域时也会立即检查；检测到变化显示顶部更新提示，不自动替换内容或小步骤草稿，点击提示/按钮才重读。
+- 自动化测试覆盖新增的模式声明合并、persona 关键边界、工具条件、版本范围、revision 变化判断、交互目标过滤、更新提示渲染和轮询/焦点/可见性接线；当前测试共 **92 项全部通过**。
+- 本机重新打包验证使用 `pnpm run release`，生成 `0.5.0` 的 `.tgz`、`.sha256`、便携 zip 和 `latest.json`；自动化页面点击未逐项重做，面板自动更新提示以组件/源码测试和本地经 `application: applied` 重载为验证依据。
+- 未执行提交、推送、打标签或 npm 发布；这些操作由用户手动完成。

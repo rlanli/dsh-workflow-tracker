@@ -9,6 +9,7 @@ window.__ModuleLoader__.load({
     const KIND = 'workflow-tracker'
     const TAB_ID = 'dsh-workflow-tracker/workflow'
     const RPC_PREFIX = 'workflowTracker/'
+    const WORKFLOW_UPDATE_POLL_MS = 5000
 
     const zh = {
       'tab.title': 'Workflow',
@@ -17,6 +18,8 @@ window.__ModuleLoader__.load({
       'head.eyebrow': '工作流进度',
       'action.refresh': '重新读取 WORKFLOW.md',
       'action.refreshShort': '重新读取',
+      'update.available': '检测到 WORKFLOW.md 已更新',
+      'update.action': '重新读取',
       'action.retry': '重试',
       'state.loading': '正在读取 WORKFLOW.md…',
       'state.missingTitle': '尚未找到工作流文件',
@@ -114,6 +117,8 @@ window.__ModuleLoader__.load({
       'head.eyebrow': 'Workflow progress',
       'action.refresh': 'Reload WORKFLOW.md',
       'action.refreshShort': 'Reload',
+      'update.available': 'WORKFLOW.md changed',
+      'update.action': 'Reload',
       'action.retry': 'Try again',
       'state.loading': 'Reading WORKFLOW.md…',
       'state.missingTitle': 'No workflow file yet',
@@ -602,6 +607,13 @@ window.__ModuleLoader__.load({
         outline: 2px solid var(--dsw-alias-brand-primary);
         outline-offset: 2px;
       }
+      .dsh-wft-head-wrap {
+        position: sticky; top: 0; z-index: 10;
+        display: flex; flex-direction: column; gap: 8px;
+        margin: -18px -16px 0; padding: 18px 16px 10px;
+        border-bottom: 1px solid var(--dsw-alias-border-l1);
+        background: var(--dsw-alias-bg-base);
+      }
       .dsh-wft-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
       .dsh-wft-head-main { min-width: 0; }
       .dsh-wft-eyebrow {
@@ -629,6 +641,20 @@ window.__ModuleLoader__.load({
         border-color: var(--dsw-alias-border-l2);
       }
       .dsh-wft-icon-btn:disabled { cursor: default; opacity: .55; }
+      .dsh-wft-update {
+        appearance: none; display: flex; align-items: center; gap: 7px; width: 100%;
+        padding: 7px 9px; border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 32%, var(--dsw-alias-border-l1));
+        border-radius: 8px; color: var(--dsw-alias-label-primary);
+        background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, var(--dsw-alias-bg-layer-1));
+        font-size: 12px; font-weight: 600; line-height: 1.45; text-align: left; cursor: pointer;
+      }
+      .dsh-wft-update:hover:not(:disabled) {
+        border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 48%, var(--dsw-alias-border-l1));
+        background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, var(--dsw-alias-bg-layer-1));
+      }
+      .dsh-wft-update > svg { flex: none; color: var(--dsw-alias-brand-primary); }
+      .dsh-wft-update-action { margin-left: auto; color: var(--dsw-alias-brand-primary); font-size: 11px; white-space: nowrap; }
+      .dsh-wft-update:disabled { opacity: .55; cursor: not-allowed; }
       .dsh-wft-path-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 12px; min-width: 0; }
       .dsh-wft-path {
         display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 2px 7px;
@@ -1183,6 +1209,19 @@ window.__ModuleLoader__.load({
       return state !== null && state !== undefined && state.counts.done === state.counts.total
     }
 
+    function workflowSnapshotChanged(current, next) {
+      if (current === null || current === undefined || next === null || next === undefined) return false
+      return (current.status ?? null) !== (next.status ?? null)
+        || (current.revision ?? null) !== (next.revision ?? null)
+    }
+
+    function isInteractiveEventTarget(target) {
+      return target !== null
+        && typeof target === 'object'
+        && typeof target.closest === 'function'
+        && target.closest('button, a, input, textarea, select, label, summary, [role="button"], [contenteditable="true"]') !== null
+    }
+
     function resolveActiveStages(state) {
       if (state === null || state === undefined || !Array.isArray(state.stages)) return []
       const ids = Array.isArray(state.activeStageIds) && state.activeStageIds.length > 0
@@ -1564,16 +1603,25 @@ window.__ModuleLoader__.load({
           : null))
     }
 
-    function Header({ t, snapshot, refreshing, onRefresh }) {
+    function Header({ t, snapshot, refreshing, onRefresh, updateAvailable = false }) {
       const title = snapshot?.state?.project ?? snapshot?.projectDirectoryName ?? t('tab.title')
-      return h('header', { className: 'dsh-wft-head' },
-        h('div', { className: 'dsh-wft-head-main' },
-          h('div', { className: 'dsh-wft-eyebrow' }, h(WorkflowIcon, { size: 13 }), t('head.eyebrow')),
-          h('h2', { className: 'dsh-wft-project' }, title)),
-        h('button', {
-          type: 'button', className: 'dsh-wft-icon-btn', onClick: onRefresh, disabled: refreshing,
-          title: t('action.refresh'), 'aria-label': t('action.refresh'), 'data-wf-refresh': '',
-        }, h(RefreshIcon, { className: refreshing ? 'dsh-wft-spin' : undefined }), h('span', null, t('action.refreshShort'))))
+      return h('header', { className: 'dsh-wft-head-wrap' },
+        h('div', { className: 'dsh-wft-head' },
+          h('div', { className: 'dsh-wft-head-main' },
+            h('div', { className: 'dsh-wft-eyebrow' }, h(WorkflowIcon, { size: 13 }), t('head.eyebrow')),
+            h('h2', { className: 'dsh-wft-project' }, title)),
+          h('button', {
+            type: 'button', className: 'dsh-wft-icon-btn', onClick: onRefresh, disabled: refreshing,
+            title: t('action.refresh'), 'aria-label': t('action.refresh'), 'data-wf-refresh': '',
+          }, h(RefreshIcon, { className: refreshing ? 'dsh-wft-spin' : undefined }), h('span', null, t('action.refreshShort')))),
+        updateAvailable === true
+          ? h('button', {
+            type: 'button', className: 'dsh-wft-update', onClick: onRefresh, disabled: refreshing,
+            title: t('action.refresh'), 'aria-label': `${t('update.available')}，${t('update.action')}`,
+            'data-wf-update': '',
+          }, h(RefreshIcon, { size: 14 }), h('span', null, t('update.available')),
+          h('span', { className: 'dsh-wft-update-action' }, t('update.action')))
+          : null)
     }
 
     function PathRow({ t, snapshot }) {
@@ -1764,7 +1812,12 @@ window.__ModuleLoader__.load({
       const [expandedStages, setExpandedStages] = useState({})
       const [editingChecklists, setEditingChecklists] = useState({})
       const [promptMode, setPromptMode] = useState('full')
+      const [updateAvailable, setUpdateAvailable] = useState(false)
       const requestId = useRef(0)
+      const pollInFlight = useRef(false)
+      const snapshotRef = useRef(null)
+      const busyRef = useRef(true)
+      const sessionRef = useRef(sessionId)
 
       const callRpc = useCallback(async (method, args, signal) => {
         const result = await connection.rpc.call('/api', `${RPC_PREFIX}${method}`, { args }, signal)
@@ -1773,6 +1826,25 @@ window.__ModuleLoader__.load({
         error.code = result?.error?.code
         throw error
       }, [connection])
+
+      const checkForFileUpdate = useCallback(async () => {
+        if (pollInFlight.current || busyRef.current) return
+        const current = snapshotRef.current
+        if (current === null || current === undefined) return
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+        pollInFlight.current = true
+        try {
+          const next = await callRpc('getState', { sessionId })
+          if (sessionRef.current !== sessionId) return
+          if (busyRef.current) return
+          const latest = snapshotRef.current
+          setUpdateAvailable(workflowSnapshotChanged(latest, next))
+        } catch {
+          // Polling is best-effort; manual reload surfaces diagnostics.
+        } finally {
+          pollInFlight.current = false
+        }
+      }, [callRpc, sessionId])
 
       const load = useCallback(async ({ quiet = false, signal } = {}) => {
         const id = ++requestId.current
@@ -1785,6 +1857,7 @@ window.__ModuleLoader__.load({
           if (id !== requestId.current) return
           setSnapshot(next)
           setFatalError(null)
+          setUpdateAvailable(false)
         } catch (error) {
           if (signal?.aborted === true || id !== requestId.current) return
           setFatalError(error)
@@ -1809,10 +1882,42 @@ window.__ModuleLoader__.load({
         setExpandedStages({})
         setEditingChecklists({})
         setPromptMode('full')
+        setUpdateAvailable(false)
         const controller = new AbortController()
         void load({ signal: controller.signal })
         return () => controller.abort()
       }, [load])
+
+      useEffect(() => {
+        sessionRef.current = sessionId
+      }, [sessionId])
+
+      useEffect(() => {
+        snapshotRef.current = snapshot
+      }, [snapshot])
+
+      useEffect(() => {
+        busyRef.current = loading || refreshing || advancing || rollingBack || savingChecklist
+      }, [loading, refreshing, advancing, rollingBack, savingChecklist])
+
+      const hasSnapshot = snapshot !== null
+      useEffect(() => {
+        if (!hasSnapshot) return undefined
+        const check = () => { void checkForFileUpdate() }
+        const onVisibility = () => {
+          if (document.visibilityState === 'visible') check()
+        }
+        const timer = setInterval(() => {
+          if (document.visibilityState !== 'hidden') check()
+        }, WORKFLOW_UPDATE_POLL_MS)
+        window.addEventListener('focus', check)
+        document.addEventListener('visibilitychange', onVisibility)
+        return () => {
+          clearInterval(timer)
+          window.removeEventListener('focus', check)
+          document.removeEventListener('visibilitychange', onVisibility)
+        }
+      }, [checkForFileUpdate, hasSnapshot])
 
       useEffect(() => {
         setEditingChecklists(previous => pruneEditingChecklists(previous, snapshot))
@@ -1828,6 +1933,11 @@ window.__ModuleLoader__.load({
         if (refreshing || advancing || rollingBack || savingChecklist) return
         void load({ quiet: snapshot !== null })
       }, [advancing, load, refreshing, rollingBack, savingChecklist, snapshot])
+
+      const onPanelPointerDown = useCallback((event) => {
+        if (isInteractiveEventTarget(event?.target)) return
+        void checkForFileUpdate()
+      }, [checkForFileUpdate])
 
       const uiState = snapshot?.state ?? null
       const activeStages = resolveActiveStages(uiState)
@@ -1919,6 +2029,7 @@ window.__ModuleLoader__.load({
           if (result.snapshot !== undefined) {
             setSnapshot(result.snapshot)
             setFatalError(null)
+            setUpdateAvailable(false)
           }
           if (result.ok === true) {
             const updatedStage = result.snapshot?.state?.stages?.find(stage => stage.id === stageId)
@@ -1962,6 +2073,7 @@ window.__ModuleLoader__.load({
           if (result.snapshot !== undefined) {
             setSnapshot(result.snapshot)
             setFatalError(null)
+            setUpdateAvailable(false)
           }
           if (result.ok === true) {
             const nextSelected = result.transition?.activated?.[0]?.id
@@ -1992,6 +2104,7 @@ window.__ModuleLoader__.load({
           if (result.snapshot !== undefined) {
             setSnapshot(result.snapshot)
             setFatalError(null)
+            setUpdateAvailable(false)
           }
           if (result.ok === true) {
             const nextSelected = result.rollback?.current?.id
@@ -2094,9 +2207,10 @@ window.__ModuleLoader__.load({
       return h('div', {
         className: 'dsh-wft-root', 'data-wf-root': '', 'data-wf-status': status,
         'aria-busy': loading || refreshing || busy ? 'true' : undefined,
+        onPointerDown: onPanelPointerDown,
       },
       h('style', null, styles),
-      h(Header, { t, snapshot, refreshing: refreshing || loading || busy, onRefresh }),
+      h(Header, { t, snapshot, refreshing: refreshing || loading || busy, onRefresh, updateAvailable }),
       h(PathRow, { t, snapshot }),
       ...content)
     }
@@ -2107,7 +2221,8 @@ window.__ModuleLoader__.load({
         advanceActionKey, transitionNotice, rollbackNotice, isCompleteState, resolveActiveStages,
         promptForStage, shortPromptForStage, checklistOf, checklistCounts, toggleChecklistItem,
         moveChecklistItem, normalizeChecklistDraft, toChecklistDraft, checklistSignature, pruneEditingChecklists,
-        components: { Stepper, BlockStepper, BranchSwitcher, CurrentStage, ChecklistRows, ChecklistEditor, StageRow },
+        workflowSnapshotChanged, isInteractiveEventTarget,
+        components: { Header, Stepper, BlockStepper, BranchSwitcher, CurrentStage, ChecklistRows, ChecklistEditor, StageRow },
         STARTER_TEMPLATE, PARALLEL_TEMPLATE, messages: { zh, en },
       },
       apply(ctx) {

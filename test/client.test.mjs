@@ -162,6 +162,7 @@ const {
   advanceActionKey, transitionNotice, rollbackNotice, isCompleteState, resolveActiveStages, promptForStage,
   shortPromptForStage, checklistOf, checklistCounts, toggleChecklistItem, moveChecklistItem,
   normalizeChecklistDraft, toChecklistDraft, checklistSignature, pruneEditingChecklists,
+  workflowSnapshotChanged, isInteractiveEventTarget,
   components, STARTER_TEMPLATE, PARALLEL_TEMPLATE, messages,
 } = plugin._internals
 
@@ -744,6 +745,43 @@ test('panel checklist mutations send the complete list with the displayed revisi
   assert.match(source, /toggleChecklistItem\(checklistOf\(stage\), index, checked\)/)
   assert.match(source, /normalizeChecklistDraft\(items\)/)
   assert.match(source, /const busy = advancing \|\| rollingBack \|\| savingChecklist/)
+})
+
+test('workflow update detection compares status and revision and skips interactive click targets', () => {
+  assert.equal(workflowSnapshotChanged({ status: 'ready', revision: 'a' }, { status: 'ready', revision: 'a' }), false)
+  assert.equal(workflowSnapshotChanged({ status: 'ready', revision: 'a' }, { status: 'ready', revision: 'b' }), true)
+  assert.equal(workflowSnapshotChanged({ status: 'ready', revision: 'a' }, { status: 'missing', revision: null }), true)
+  assert.equal(workflowSnapshotChanged(null, { status: 'ready', revision: 'b' }), false)
+  assert.equal(isInteractiveEventTarget({ closest: () => ({}) }), true)
+  assert.equal(isInteractiveEventTarget({ closest: () => null }), false)
+  assert.equal(isInteractiveEventTarget(null), false)
+})
+
+test('sticky header shows a clickable update prompt and polls only through the panel wiring', () => {
+  const t = key => messages.zh[key] ?? key
+  const refreshes = []
+  const base = {
+    t, snapshot: { state: { project: '项目' } }, refreshing: false,
+    onRefresh: () => refreshes.push(true),
+  }
+  const idle = expandTree(components.Header({ ...base, updateAvailable: false }))
+  assert.equal(collectElements(idle, node => node.props?.['data-wf-update'] !== undefined).length, 0)
+  const tree = expandTree(components.Header({ ...base, updateAvailable: true }))
+  const [banner] = collectElements(tree, node => node.props?.['data-wf-update'] !== undefined)
+  assert.equal(textContent(banner), '检测到 WORKFLOW.md 已更新重新读取')
+  assert.equal(banner.props.disabled, false)
+  banner.props.onClick()
+  assert.deepEqual(refreshes, [true])
+  const [refresh] = collectElements(tree, node => node.props?.['data-wf-refresh'] !== undefined)
+  assert.equal(refresh.props['aria-label'], '重新读取 WORKFLOW.md')
+  const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  assert.match(source, /\.dsh-wft-head-wrap\s*\{[\s\S]*?position:\s*sticky/)
+  assert.match(source, /WORKFLOW_UPDATE_POLL_MS = 5000/)
+  assert.match(source, /setInterval\(\(\) => \{[\s\S]*?WORKFLOW_UPDATE_POLL_MS/)
+  assert.match(source, /window\.addEventListener\('focus', check\)/)
+  assert.match(source, /document\.addEventListener\('visibilitychange', onVisibility\)/)
+  assert.match(source, /onPointerDown: onPanelPointerDown/)
+  assert.match(source, /workflowSnapshotChanged\(latest, next\)/)
 })
 
 test('checklist drafts keep stable uids through moves and drop them when saving', () => {

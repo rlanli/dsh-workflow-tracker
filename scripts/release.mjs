@@ -101,6 +101,7 @@ const portableReadme = [
   `${packageJson.name} ${packageJson.version}`,
   '',
   'DSH Workflow tracker 便携安装包',
+  '本安装包同时提供 Workflow 进度面板和「工作流协作」DSH agent 模式。',
   '',
   'Windows 快速安装（在解压后的目录打开 PowerShell）：',
   '  powershell -ExecutionPolicy Bypass -File .\\install-workflow.ps1',

@@ -24,6 +24,10 @@ import { packCommand } from '../scripts/release-pack.mjs'
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const readWorkflow = (name) => YAML.parse(readFileSync(path.join(repoRoot, '.github', 'workflows', name), 'utf8'))
+const readBundlePatch = () => YAML.parse(
+  readFileSync(path.join(repoRoot, 'cordis.patch.yml'), 'utf8'),
+  { customTags: [{ tag: 'tag:yaml.org,2002:js', resolve: value => value }] },
+)
 const sha256 = (value) => createHash('sha256').update(value).digest('hex')
 
 test('CI runs tests on main pushes and pull requests with read-only permissions', () => {
@@ -76,8 +80,45 @@ test('npm manifest is public, testable, and publishes under the expected package
   assert.equal(packageJson.name, 'dsh-workflow-tracker')
   assert.equal(packageJson.private, undefined)
   assert.deepEqual(packageJson.publishConfig, { access: 'public' })
-  assert.equal(packageJson.engines.dsh, '^0.3.0-rc.5 || ^0.4.0-alpha.2')
+  assert.equal(packageJson.engines.dsh, '^0.4.0-rc.1')
   assert.match(packageJson.scripts.test, /test\/automation\.test\.mjs/)
+})
+
+test('bundle patch provides the tracker and the merged workflow-copilot preset', () => {
+  const patch = readBundlePatch()
+  assert.equal(patch.length, 1)
+  const items = patch[0].insert
+  assert.deepEqual(items.map(item => item.id), ['dsh-workflow-tracker', 'preset-workflow-copilot'])
+  const tracker = items.find(item => item.id === 'dsh-workflow-tracker')
+  assert.equal(tracker.name, 'dsh-workflow-tracker')
+  assert.equal(tracker.config.workflowFile, 'WORKFLOW.md')
+
+  const preset = items.find(item => item.id === 'preset-workflow-copilot')
+  assert.equal(preset.name, '@deepseek-ai/dsh-agent-preset')
+  assert.equal(preset.config.id, 'workflow-copilot')
+  assert.equal(preset.config.name, '工作流协作')
+  assert.match(preset.config.description, /主动推进当前阶段/)
+  const plugins = preset.config.plugins
+  assert.ok(Array.isArray(plugins) && plugins.length > 0)
+  assert.ok(plugins.every(plugin => plugin.name.startsWith('@deepseek-ai/') || plugin.name.startsWith('cordis:')))
+  const plugin = id => plugins.find(item => item.id === id)
+  for (const required of ['persona', 'progress-updates', 'agent-instructions', 'tool-fs', 'tool-fs-search', 'tool-ask-user', 'tool-todo']) {
+    assert.ok(plugin(required), `missing preset plugin: ${required}`)
+  }
+  assert.equal(plugin('tool-bash').disabled, "process.platform === 'win32'")
+  assert.equal(plugin('tool-pwsh').disabled, "process.platform !== 'win32'")
+  const persona = plugin('persona').config.prefix
+  for (const phrase of [
+    'WORKFLOW.md 是唯一的工作流状态源',
+    '默认授权你完成当前选中的 active 阶段',
+    '每次授权默认只结算一个阶段',
+    '下列操作必须先用具体方案取得用户明确同意',
+    '小步骤全部勾选只说明这些小步骤完成',
+    '回撤必须经用户明确同意',
+    '不要把其它分支的工作算进本分支',
+  ]) {
+    assert.ok(persona.includes(phrase), `persona lost boundary: ${phrase}`)
+  }
 })
 
 test('release pack runs JS package-manager entries with Node and native executables directly', () => {
