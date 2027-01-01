@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Workflow tracker",
-    "description": "This plugin maintains a project workflow and includes a “Workflow Copilot” mode. It tracks the project's WORKFLOW.md in DSH."
+    "title": "Workflow Panel",
+    "description": "Records, maintains, and helps advance project workflows in DSH: reads the overall flow, stages, and parallel branches in WORKFLOW.md; supports stage advancement and rollback, prompt copying, source editing, search, history rollback, and overview export; and includes a Workflow Copilot mode. Substeps act as workflow to-dos to help Agents and other collaborators clarify the current stage's implementation plan and pending tasks; new remediation to-dos can be added when project changes or execution issues arise."
   }
 }

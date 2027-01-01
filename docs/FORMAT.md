@@ -180,7 +180,7 @@ shortPromptTemplateFile: docs/prompts/workflow-short-prompt.md
 
 ### 3.1 小步骤清单（可选）
 
-每个阶段可以在匹配的 H2 下增加一个或多个小步骤 H3 小节，内容为扁平的 Markdown 任务列表：
+小步骤是阶段内部的待办事项式执行清单，可供 Agent 或其它协作者明确当前阶段的具体实施方案与待办流程（例如审核不通过时补充修复待办）。每个阶段可以在匹配的 H2 下增加一个或多个小步骤 H3 小节，内容为扁平的 Markdown 任务列表：
 
 ```markdown
 ## layer-detail — 本层细节方案
@@ -211,7 +211,7 @@ shortPromptTemplateFile: docs/prompts/workflow-short-prompt.md
 
 ## 4. 推进规则
 
-本文“由用户通过面板手动推进、外部 AI/提示词不修改阶段状态”的边界适用于 Workflow 面板和复制给其它 AI 的提示词。用户在 DSH 会话中选择随包提供的「工作流协作」agent 模式并授权时，该模式可以按相同的文件格式、阶段语义和授权边界直接更新 `WORKFLOW.md`；不遵循该模式授权的普通外部 AI 仍不应修改阶段状态。
+本文“由用户通过面板手动推进、外部 AI/提示词不修改阶段状态”的边界适用于工作流面板和复制给其它 AI 的提示词。用户在 DSH 会话中选择随包提供的「工作流协作」agent 模式并授权时，该模式可以按相同的文件格式、阶段语义和授权边界直接更新 `WORKFLOW.md`；不遵循该模式授权的普通外部 AI 仍不应修改阶段状态。
 
 ### 4.1 version 1（线性）
 

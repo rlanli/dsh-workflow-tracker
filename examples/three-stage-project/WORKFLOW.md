@@ -24,7 +24,7 @@ stages:
 
 # DeepSeek Harness Workflow Tracker · 工作流说明
 
-这份文件既是三阶段验收夹具，也是项目实际使用的 `WORKFLOW.md` 初始模板。示例项目目录只包含这份文件；将其复制到任意项目的根目录，即可在 DSH 的 Workflow 面板中查看。
+这份文件既是三阶段验收夹具，也是项目实际使用的 `WORKFLOW.md` 初始模板。示例项目目录只包含这份文件；将其复制到任意项目的根目录，即可在 DSH 的工作流面板中查看。
 
 ## contract — 整体方案与数据契约
 

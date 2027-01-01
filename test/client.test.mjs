@@ -214,7 +214,7 @@ const {
   formatOverviewFilenameTime, buildOverviewFilename, overviewZoomPercent,
   adjustOverviewZoom, fitOverviewZoom, initialOverviewZoom, triggerOverviewDownload,
   rasterizeOverviewSvgToPng, exportOverviewFile,
-  components, STARTER_TEMPLATE, PARALLEL_TEMPLATE, messages,
+  components, STARTER_TEMPLATE, PARALLEL_TEMPLATE, buildWorkflowGenerationPrompt, messages,
 } = plugin._internals
 
 function expandTree(node) {
@@ -394,12 +394,31 @@ test('the missing-file state offers separate three-stage and parallel copy actio
   const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
   assert.match(source, /copyText\(STARTER_TEMPLATE\)/)
   assert.match(source, /copyText\(PARALLEL_TEMPLATE\)/)
+  assert.match(source, /copyText\(buildWorkflowGenerationPrompt\(snapshot\?\.workflowFile \?\? 'WORKFLOW\.md'\)\)/)
+  assert.match(source, /onClick: onCopyGenerationPrompt, 'data-wf-copy-generation-prompt': ''/)
   assert.match(source, /onClick: onCopyParallelTemplate, 'data-wf-copy-parallel-template': ''/)
   assert.match(source, /onClick: onCopyTemplate, 'data-wf-copy-template': ''/)
   assert.match(messages.zh['state.copyTemplate'], /三阶段模板/)
   assert.match(messages.zh['state.copyParallelTemplate'], /并行任务示例/)
+  assert.match(messages.zh['state.copyGenerationPrompt'], /生成 WORKFLOW\.md 的提示词/)
   assert.match(messages.en['state.copyTemplate'], /three-stage template/)
   assert.match(messages.en['state.copyParallelTemplate'], /parallel-task example/)
+  assert.match(messages.en['state.copyGenerationPrompt'], /generate WORKFLOW\.md/i)
+})
+
+test('WORKFLOW.md generation prompt requires overall-plan confirmation and references formats and templates', () => {
+  const prompt = buildWorkflowGenerationPrompt('docs/WORKFLOW.md')
+  assert.match(prompt, /必须先确认当前项目的整体方案已经确定/)
+  assert.match(prompt, /如果整体方案尚未确定，不要生成或修改 WORKFLOW\.md/)
+  assert.match(prompt, /提示用户确定整体方案，待用户确认后再生成/)
+  assert.match(prompt, /- 格式说明：docs\/FORMAT\.md/)
+  assert.match(prompt, /- 三阶段线性模板：examples\/three-stage-project\/WORKFLOW\.md/)
+  assert.match(prompt, /- 并行分支模板：examples\/parallel-branches\/WORKFLOW\.md/)
+  assert.match(prompt, /https:\/\/github\.com\/rlanli\/dsh-workflow-tracker\/blob\/main\/docs\/FORMAT\.md/)
+  assert.match(prompt, /当前项目根目录下的 `docs\/WORKFLOW\.md`/)
+  assert.match(prompt, /version: 2 的并行分支组；否则使用 version: 1 的线性流程/)
+  assert.match(messages.zh['state.generationPromptCopied'], /请先确认项目整体方案/)
+  assert.match(messages.en['state.generationPromptCopied'], /Confirm the project plan first/)
 })
 
 const UI_V2 = `---

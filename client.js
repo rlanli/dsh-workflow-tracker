@@ -15,10 +15,10 @@ window.__ModuleLoader__.load({
     const SEARCH_PREVIEW_RADIUS = 36
 
     const zh = {
-      'tab.title': 'Workflow',
-      'guide.title': 'Workflow',
-      'guide.description': '跟踪 WORKFLOW.md 阶段与并行分支，展开维护小步骤清单，复制完整或简短提示词给其它 AI，并支持回撤已完成阶段',
-      'head.eyebrow': '工作流进度',
+      'tab.title': '工作流面板',
+      'guide.title': '工作流面板',
+      'guide.description': '记录、维护并协助推进 WORKFLOW.md 的整体流程、阶段与并行分支，支持阶段推进与回退、提示词复制与模板、源码编辑、搜索、历史回滚和总览导出。小步骤可作为流程待办，让 Agent 或其他协作者明确当前阶段的实施方案与待办事项；项目发生变更或执行出现问题时，可补充新的修复待办步骤',
+      'head.eyebrow': '工作流面板',
       'action.refresh': '重新读取 WORKFLOW.md',
       'action.refreshShort': '重新读取',
       'update.available': '检测到 WORKFLOW.md 已更新',
@@ -108,9 +108,12 @@ window.__ModuleLoader__.load({
       'state.missingHint': '当前项目目录来自本会话的工作目录；不会读取其它项目的文件。',
       'state.copyTemplate': '复制三阶段模板',
       'state.copyParallelTemplate': '复制并行任务示例',
+      'state.copyGenerationPrompt': '复制生成 WORKFLOW.md 的提示词',
       'state.templateCopied': '模板已复制。请粘贴到项目根目录的 WORKFLOW.md，保存后重新读取。',
       'state.parallelTemplateCopied': '并行任务示例已复制。请粘贴到项目根目录的 WORKFLOW.md，保存后重新读取。',
       'state.templateCopyFailed': '复制模板失败，请重试；也可以检查浏览器剪贴板权限。',
+      'state.generationPromptCopied': '生成提示词已复制。请先确认项目整体方案，再粘贴给 AI 生成 WORKFLOW.md。',
+      'state.generationPromptCopyFailed': '复制生成提示词失败，请重试；也可以检查浏览器剪贴板权限。',
       'state.errorTitle': 'WORKFLOW.md 暂时无法解析',
       'state.errorHint': '请按下面的诊断修复文件，然后重新读取。',
       'state.readOnlyTitle': '只读降级模式',
@@ -209,10 +212,10 @@ window.__ModuleLoader__.load({
     }
 
     const en = {
-      'tab.title': 'Workflow',
-      'guide.title': 'Workflow',
-      'guide.description': 'Track WORKFLOW.md stages and parallel branches, expand and edit substep checklists, copy full or short prompts for other AI assistants, and roll back completed stages',
-      'head.eyebrow': 'Workflow progress',
+      'tab.title': 'Workflow Panel',
+      'guide.title': 'Workflow Panel',
+      'guide.description': 'Records, maintains, and helps advance the overall workflow, stages, and parallel branches in WORKFLOW.md, with stage advancement and rollback, prompt copy and templates, source editing, search, history rollback, and overview export. Substeps act as workflow to-dos to help Agents and other collaborators clarify the current stage\'s implementation plan and pending tasks; new remediation to-dos can be added when project changes or execution issues arise',
+      'head.eyebrow': 'Workflow Panel',
       'action.refresh': 'Reload WORKFLOW.md',
       'action.refreshShort': 'Reload',
       'update.available': 'WORKFLOW.md changed',
@@ -302,9 +305,12 @@ window.__ModuleLoader__.load({
       'state.missingHint': 'The project directory comes from this session and never points at another project.',
       'state.copyTemplate': 'Copy three-stage template',
       'state.copyParallelTemplate': 'Copy parallel-task example',
+      'state.copyGenerationPrompt': 'Copy prompt to generate WORKFLOW.md',
       'state.templateCopied': 'Template copied. Paste it into WORKFLOW.md at the project root, save it, then reload.',
       'state.parallelTemplateCopied': 'Parallel-task example copied. Paste it into WORKFLOW.md at the project root, save it, then reload.',
       'state.templateCopyFailed': 'Could not copy the template. Try again, or check the browser clipboard permission.',
+      'state.generationPromptCopied': 'Generation prompt copied. Confirm the project plan first, then paste it into an AI to generate WORKFLOW.md.',
+      'state.generationPromptCopyFailed': 'Could not copy the generation prompt. Try again, or check the browser clipboard permission.',
       'state.errorTitle': 'WORKFLOW.md could not be parsed',
       'state.errorHint': 'Fix the file using the diagnostic below, then reload.',
       'state.readOnlyTitle': 'Read-only recovery mode',
@@ -500,6 +506,34 @@ window.__ModuleLoader__.load({
       '- [ ] 修复问题并重新验证',
       '- [ ] 整理交付文件、文档和版本记录',
       '',
+    ].join('\n')
+
+    const buildWorkflowGenerationPrompt = (workflowFile = 'WORKFLOW.md') => [
+      '# 为当前项目生成 WORKFLOW.md',
+      '',
+      '在开始生成前，必须先确认当前项目的整体方案已经确定。',
+      '',
+      '## 前置条件（必须遵守）',
+      '- 请先梳理并确认当前项目的整体方案：目标与范围、技术路线/架构、模块划分、主要交付物、阶段顺序与依赖、验收方式。',
+      '- 如果整体方案尚未确定，不要生成或修改 WORKFLOW.md；请先向用户列出需要确认的关键问题和建议选项，提示用户确定整体方案，待用户确认后再生成。',
+      '- 只有用户明确确认整体方案已确定，才能继续生成 WORKFLOW.md。',
+      '',
+      '## 参考格式与模板',
+      '以下路径相对工作流面板插件包根目录；已安装时可从 DSH profile 的 dsh-workflow-tracker 包中读取：',
+      '- 格式说明：docs/FORMAT.md',
+      '- 三阶段线性模板：examples/three-stage-project/WORKFLOW.md',
+      '- 并行分支模板：examples/parallel-branches/WORKFLOW.md',
+      '在线参考：',
+      '- https://github.com/rlanli/dsh-workflow-tracker/blob/main/docs/FORMAT.md',
+      '- https://github.com/rlanli/dsh-workflow-tracker/blob/main/examples/three-stage-project/WORKFLOW.md',
+      '- https://github.com/rlanli/dsh-workflow-tracker/blob/main/examples/parallel-branches/WORKFLOW.md',
+      '',
+      '## 生成要求',
+      `- 目标文件：当前项目根目录下的 \`${workflowFile}\`。`,
+      '- 先阅读当前项目的 README、设计文档、目录结构和已确认的整体方案，按当前项目设计阶段，不要照搬模板中的示例内容。',
+      '- 若流程包含可并行的独立分支，使用 version: 2 的并行分支组；否则使用 version: 1 的线性流程。',
+      '- YAML frontmatter 至少包含 workflow、version、project、notes、stages；每个阶段正文包含目标、边界、必须产出、验收标准和可选执行清单。',
+      '- 当前正在执行的阶段设为 active，其余未开始阶段设为 pending；完成后汇报生成的文件路径、阶段划分和需要用户确认的事项。',
     ].join('\n')
 
     const PARALLEL_TEMPLATE = [
@@ -5298,6 +5332,14 @@ window.__ModuleLoader__.load({
           : { kind: 'error', text: t('state.templateCopyFailed') })
       }, [t])
 
+      const onCopyGenerationPrompt = useCallback(async () => {
+        const ok = await copyText(buildWorkflowGenerationPrompt(snapshot?.workflowFile ?? 'WORKFLOW.md'))
+        setCopied(false)
+        setMessage(ok
+          ? { kind: 'success', text: t('state.generationPromptCopied') }
+          : { kind: 'error', text: t('state.generationPromptCopyFailed') })
+      }, [snapshot?.workflowFile, t])
+
       const applyChecklist = useCallback(async (stageId, items) => {
         if (snapshot === null || snapshot.status !== 'ready' || typeof stageId !== 'string' || stageId === ''
           || advancing || rollingBack || savingChecklist || refreshing || sourceSaving || historyBusy) return false
@@ -5522,9 +5564,13 @@ window.__ModuleLoader__.load({
             h('h3', null, t('state.missingTitle')),
             h('p', null, t('state.missingBodyPrefix'), h('code', null, snapshot.workflowFile), t('state.missingBodySuffix')),
             h('p', null, t('state.missingHint')),
-            h('div', { className: 'dsh-wft-actions', style: { maxWidth: '230px', marginLeft: 'auto', marginRight: 'auto', marginTop: '14px' } },
+            h('div', { className: 'dsh-wft-actions', style: { maxWidth: '260px', marginLeft: 'auto', marginRight: 'auto', marginTop: '14px' } },
               h('button', {
                 type: 'button', className: 'dsh-wft-btn dsh-wft-btn-primary',
+                onClick: onCopyGenerationPrompt, 'data-wf-copy-generation-prompt': '',
+              }, h(CopyIcon), t('state.copyGenerationPrompt')),
+              h('button', {
+                type: 'button', className: 'dsh-wft-btn',
                 onClick: onCopyTemplate, 'data-wf-copy-template': '',
               }, h(CopyIcon), t('state.copyTemplate')),
               h('button', {
@@ -5645,7 +5691,7 @@ window.__ModuleLoader__.load({
           BranchSwitcher, SearchBar,
           ChecklistRows, ChecklistEditor, StageRow,
         },
-        STARTER_TEMPLATE, PARALLEL_TEMPLATE, messages: { zh, en },
+        STARTER_TEMPLATE, PARALLEL_TEMPLATE, buildWorkflowGenerationPrompt, messages: { zh, en },
       },
       apply(ctx) {
         const t = ctx.locale.bind(NS)

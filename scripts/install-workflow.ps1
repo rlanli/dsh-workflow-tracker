@@ -98,5 +98,5 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Write-Host "[workflow] Installed into the $selectedProfile profile."
-Write-Host '[workflow] Reload the DSH window (or restart DSH), then open + -> Workflow in the right sidebar.'
+Write-Host '[workflow] Reload the DSH window (or restart DSH), then open + -> Workflow Panel in the right sidebar.'
 Write-Host '[workflow] The plugin is installed in DSH; each project keeps its own WORKFLOW.md.'

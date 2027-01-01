@@ -1,7 +1,7 @@
 {
   "name": "dsh-workflow-tracker",
   "version": "0.7.0",
-  "description": "Track WORKFLOW.md stages in the DSH sidebar, copy prompts, and provide the Workflow Copilot agent mode.",
+  "description": "Records, maintains, and helps advance project workflows in DSH: reads the overall flow, stages, and parallel branches in WORKFLOW.md; supports stage advancement and rollback, prompt copying, source editing, search, history rollback, and overview export; and includes a Workflow Copilot mode. Substeps act as workflow to-dos to help Agents and other collaborators clarify the current stage's implementation plan and pending tasks; new remediation to-dos can be added when project changes or execution issues arise.",
   "type": "module",
   "main": "./index.js",
   "exports": {
@@ -18,6 +18,8 @@
     "cordis.patch.yml",
     "locale/*.json",
     "docs/FORMAT.md",
+    "docs/PROMPT-TEMPLATES.md",
+    "docs/USAGE.md",
     "docs/screenshots/*.png",
     "examples",
     "scripts/install-workflow.ps1",
