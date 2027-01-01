@@ -115,6 +115,24 @@ version 2 规则：
 - `status` 是唯一会被插件写入的 frontmatter 业务字段；YAML 注释、引号、键顺序、缩进和未知字段保持原样。阶段正文里可选的 `### 执行清单` 由独立的小步骤写入器维护，不改变阶段状态。
 - 只有 `status` 应当写为无引号纯量。若写成 `"active"`，读取仍成功，但推进操作会以 `UNSUPPORTED_STATUS_STYLE` 拒绝，避免破坏原格式。
 
+### 提示词模板路径（可选，version 1 / 2 通用）
+
+可在 frontmatter 顶层声明提示词模板路径，让模板选择随项目文件一起版本管理：
+
+```yaml
+promptTemplateFile: docs/prompts/workflow-prompt.md
+shortPromptTemplateFile: docs/prompts/workflow-short-prompt.md
+```
+
+规则：
+
+- 路径相对当前 DSH 会话的项目根目录解析，必须是项目根目录内的 `.md` / `.markdown` 普通文件（最大 64 KiB），不能是绝对路径或通过 `..` 越出项目目录。
+- 模板解析优先级：`WORKFLOW.md` frontmatter > profile 插件配置同名字段 > 项目约定路径 `.dsh/workflow-prompt.md` / `.dsh/workflow-short-prompt.md` > 内置默认模板。完整与简短模板分别独立解析。
+- 省略字段时继续检查下一优先级；较高优先级明确写了非空路径但文件缺失、读取失败、超限、不是普通文件、为空或路径无效时，直接回退内置模板并记录诊断，不再继续回退下一级，避免来源不明确。
+- 显式写为空字符串 `""` 时禁用该级及更低优先级的模板，直接使用内置模板。
+- 字段是可选扩展，不影响现有版本 1 / 2 的解析、推进与回滚；状态写入只改 `status`，这些字段保持原样。快照 `promptTemplates.full` / `.short` 的 `kind` 为 `workflow` 时表示来源为 `WORKFLOW.md` 声明。
+- 仅修改模板文件内容不会改变 `WORKFLOW.md` 的 revision，需点击“重新读取”或重新打开面板生效；修改 `WORKFLOW.md` 中的模板路径会改变 revision，面板可检测到更新提示，重新读取后生效。
+
 ## 3. 正文的阶段说明
 
 正文中每个阶段对应一个二级标题（H2）。标题可以包含 id 和人类可读名称，也可以只用 id，例如：

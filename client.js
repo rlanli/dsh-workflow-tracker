@@ -10,6 +10,9 @@ window.__ModuleLoader__.load({
     const TAB_ID = 'dsh-workflow-tracker/workflow'
     const RPC_PREFIX = 'workflowTracker/'
     const WORKFLOW_UPDATE_POLL_MS = 5000
+    const SEARCH_DEBOUNCE_MS = 120
+    const SEARCH_HIGHLIGHT_LIMIT = 400
+    const SEARCH_PREVIEW_RADIUS = 36
 
     const zh = {
       'tab.title': 'Workflow',
@@ -24,6 +27,22 @@ window.__ModuleLoader__.load({
       'view.flow': '流程',
       'view.prompt': '提示词',
       'view.source': '源码',
+      'search.button': '搜索',
+      'search.open': '搜索当前页签',
+      'search.landmark': '搜索当前页签',
+      'search.inputLabel': '在当前页签中搜索',
+      'search.placeholder.flow': '在流程中搜索',
+      'search.placeholder.prompt': '在当前提示词中搜索',
+      'search.placeholder.source': '在源码草稿中搜索',
+      'search.previous': '上一个匹配',
+      'search.next': '下一个匹配',
+      'search.clear': '清空搜索',
+      'search.close': '关闭搜索并清空当前页签查询',
+      'search.noResults': '无匹配',
+      'search.searching': '正在搜索…',
+      'search.preview': '当前匹配上下文',
+      'search.sourceNote': '源码页只搜索当前草稿；这里显示命中片段并滚动定位，不修改草稿或选区。',
+      'search.fallbackNote': '当前环境不支持正文内高亮，已改为显示命中片段。',
       'source.heading': 'WORKFLOW.md 源码',
       'source.missing': '文件尚不存在。直接在下方编写内容并保存即可创建。',
       'source.save': '保存源码',
@@ -58,7 +77,29 @@ window.__ModuleLoader__.load({
       'overview.title': '流程总览',
       'overview.button': '总览',
       'overview.close': '关闭总览',
+      'overview.expand': '放大查看',
+      'overview.expandLabel': '放大查看完整流程图',
       'overview.locate': '选择并定位到该阶段',
+      'overview.readAt': '读取于',
+      'overview.zoomIn': '放大',
+      'overview.zoomOut': '缩小',
+      'overview.zoomFit': '适应宽度',
+      'overview.zoomReset': '100%',
+      'overview.exportFormat': '导出格式',
+      'overview.exportSvg': 'SVG',
+      'overview.exportPng': 'PNG',
+      'overview.export': '导出',
+      'overview.exporting': '正在导出…',
+      'overview.exportFailed': '导出失败：',
+      'overview.summary.groupPrefix': '并行组「',
+      'overview.summary.groupMiddle': '」：',
+      'overview.summary.groupSuffix': ' 个分支已完成',
+      'overview.summary.donePrefix': '已完成 ',
+      'overview.summary.doneSuffix': ' 个阶段',
+      'overview.summary.current': '当前阶段：',
+      'overview.summary.allDone': '全部阶段已完成',
+      'overview.summary.noActive': '当前没有进行中的阶段',
+      'overview.summary.separator': '；',
       'action.retry': '重试',
       'state.loading': '正在读取 WORKFLOW.md…',
       'state.missingTitle': '尚未找到工作流文件',
@@ -91,7 +132,22 @@ window.__ModuleLoader__.load({
       'summary.promptMode': '提示词版本',
       'summary.promptFull': '完整提示词',
       'summary.promptShort': '简短提示词',
-      'summary.promptShortMeta': '只给下一步',
+      'summary.promptShortMeta': '聚焦当前阶段',
+      'promptTemplate.source': '模板来源：',
+      'promptTemplate.kind.builtin': '内置默认模板',
+      'promptTemplate.kind.project': '项目模板',
+      'promptTemplate.kind.config': '配置模板',
+      'promptTemplate.kind.workflow': '工作流模板',
+      'promptTemplate.kind.unknown': '旧版宿主（未提供模板信息）',
+      'promptTemplate.fallback': '（回退原因：',
+      'promptTemplate.fallbackUnused': '；未使用 ',
+      'promptTemplate.fallbackEnd': '）',
+      'promptTemplate.reason.missing': '未找到模板文件',
+      'promptTemplate.reason.empty': '模板内容为空',
+      'promptTemplate.reason.too_large': '模板超过 64 KiB',
+      'promptTemplate.reason.not_file': '模板不是普通文件',
+      'promptTemplate.reason.read_failed': '读取模板失败',
+      'promptTemplate.reason.invalid_path': '模板路径无效',
       'summary.incomplete': '当前阶段说明不完整，提示词已使用通用兜底：',
       'status.done': '已完成',
       'status.active': '进行中',
@@ -165,6 +221,22 @@ window.__ModuleLoader__.load({
       'view.flow': 'Flow',
       'view.prompt': 'Prompt',
       'view.source': 'Source',
+      'search.button': 'Search',
+      'search.open': 'Search current tab',
+      'search.landmark': 'Search current tab',
+      'search.inputLabel': 'Search in current tab',
+      'search.placeholder.flow': 'Search flow',
+      'search.placeholder.prompt': 'Search current prompt',
+      'search.placeholder.source': 'Search source draft',
+      'search.previous': 'Previous match',
+      'search.next': 'Next match',
+      'search.clear': 'Clear search',
+      'search.close': 'Close search and clear this tab’s query',
+      'search.noResults': 'No matches',
+      'search.searching': 'Searching…',
+      'search.preview': 'Current match context',
+      'search.sourceNote': 'Source search uses the current draft only; it shows the matching snippet and scrolls without changing the draft or selection.',
+      'search.fallbackNote': 'In-text highlighting is unavailable here; showing the matching snippet instead.',
       'source.heading': 'WORKFLOW.md source',
       'source.missing': 'The file does not exist yet. Type directly below and save to create it.',
       'source.save': 'Save source',
@@ -199,7 +271,29 @@ window.__ModuleLoader__.load({
       'overview.title': 'Workflow overview',
       'overview.button': 'Overview',
       'overview.close': 'Close overview',
+      'overview.expand': 'Expand view',
+      'overview.expandLabel': 'Open full overview',
       'overview.locate': 'Select and locate this stage',
+      'overview.readAt': 'Read at',
+      'overview.zoomIn': 'Zoom in',
+      'overview.zoomOut': 'Zoom out',
+      'overview.zoomFit': 'Fit width',
+      'overview.zoomReset': '100%',
+      'overview.exportFormat': 'Export format',
+      'overview.exportSvg': 'SVG',
+      'overview.exportPng': 'PNG',
+      'overview.export': 'Export',
+      'overview.exporting': 'Exporting…',
+      'overview.exportFailed': 'Export failed: ',
+      'overview.summary.groupPrefix': 'Parallel group “',
+      'overview.summary.groupMiddle': '”: ',
+      'overview.summary.groupSuffix': ' branches complete',
+      'overview.summary.donePrefix': 'Completed ',
+      'overview.summary.doneSuffix': ' stages',
+      'overview.summary.current': 'Current stage: ',
+      'overview.summary.allDone': 'All stages are complete',
+      'overview.summary.noActive': 'No stage is in progress',
+      'overview.summary.separator': '; ',
       'action.retry': 'Try again',
       'state.loading': 'Reading WORKFLOW.md…',
       'state.missingTitle': 'No workflow file yet',
@@ -232,7 +326,22 @@ window.__ModuleLoader__.load({
       'summary.promptMode': 'Prompt version',
       'summary.promptFull': 'Full prompt',
       'summary.promptShort': 'Short prompt',
-      'summary.promptShortMeta': 'Next step only',
+      'summary.promptShortMeta': 'Current stage focus',
+      'promptTemplate.source': 'Template source: ',
+      'promptTemplate.kind.builtin': 'built-in default template',
+      'promptTemplate.kind.project': 'project template',
+      'promptTemplate.kind.config': 'configured template',
+      'promptTemplate.kind.workflow': 'workflow template',
+      'promptTemplate.kind.unknown': 'legacy host (template info unavailable)',
+      'promptTemplate.fallback': ' (fallback: ',
+      'promptTemplate.fallbackUnused': '; unused ',
+      'promptTemplate.fallbackEnd': ')',
+      'promptTemplate.reason.missing': 'template file not found',
+      'promptTemplate.reason.empty': 'template is empty',
+      'promptTemplate.reason.too_large': 'template exceeds 64 KiB',
+      'promptTemplate.reason.not_file': 'template is not a regular file',
+      'promptTemplate.reason.read_failed': 'could not read template',
+      'promptTemplate.reason.invalid_path': 'invalid template path',
       'summary.incomplete': 'This stage description is incomplete; generic fallbacks are used for:',
       'status.done': 'Done',
       'status.active': 'In progress',
@@ -684,6 +793,7 @@ window.__ModuleLoader__.load({
         font-size: 13px;
         line-height: 1.5;
         text-align: left;
+        --dsh-wft-active-accent: #2d68ee;
       }
       .dsh-wft-root *, .dsh-wft-root *::before, .dsh-wft-root *::after { box-sizing: border-box; }
       .dsh-wft-root button { font: inherit; }
@@ -717,6 +827,62 @@ window.__ModuleLoader__.load({
         box-shadow: 0 0 0 1px var(--dsw-alias-border-l1);
       }
       .dsh-wft-view-tab:disabled { opacity: .5; cursor: not-allowed; }
+      .dsh-wft-view-row {
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+        gap: 8px; min-width: 0;
+      }
+      .dsh-wft-view-row .dsh-wft-view-tabs { align-self: center; }
+      .dsh-wft-search-toggle { height: 28px; min-height: 28px; padding: 0 8px; font-size: 12px; margin-left: auto; }
+      .dsh-wft-search-bar {
+        display: flex; flex-direction: column; gap: 6px; padding: 8px;
+        border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px;
+        background: var(--dsw-alias-bg-layer-1);
+      }
+      .dsh-wft-search-input-row { display: flex; min-width: 0; }
+      .dsh-wft-search-input {
+        width: 100%; min-width: 0; min-height: 32px; padding: 5px 8px;
+        border: 1px solid var(--dsw-alias-border-l1); border-radius: 7px;
+        color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base);
+        font: inherit; font-size: 12px; line-height: 1.45;
+      }
+      .dsh-wft-search-input::placeholder { color: var(--dsw-alias-label-secondary); }
+      .dsh-wft-search-input:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
+      .dsh-wft-search-meta { display: flex; align-items: center; gap: 4px; min-height: 26px; }
+      .dsh-wft-search-count {
+        flex: 1 1 auto; min-width: 0; color: var(--dsw-alias-label-secondary);
+        font-size: 11px; line-height: 1.4; font-variant-numeric: tabular-nums;
+      }
+      .dsh-wft-search-text-btn {
+        appearance: none; border: 0; padding: 3px 5px; border-radius: 5px;
+        color: var(--dsw-alias-label-secondary); background: transparent;
+        font: inherit; font-size: 11px; line-height: 1.4; cursor: pointer;
+      }
+      .dsh-wft-search-text-btn:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2); }
+      .dsh-wft-search-nav {
+        appearance: none; display: inline-flex; align-items: center; justify-content: center; flex: none;
+        width: 25px; height: 25px; padding: 0; border: 1px solid transparent; border-radius: 6px;
+        color: var(--dsw-alias-label-secondary); background: transparent;
+        font: inherit; font-size: 15px; line-height: 1; cursor: pointer;
+      }
+      .dsh-wft-search-nav:hover:not(:disabled) {
+        color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2);
+        border-color: var(--dsw-alias-border-l1);
+      }
+      .dsh-wft-search-nav:disabled { opacity: .42; cursor: not-allowed; }
+      .dsh-wft-search-prev-icon { transform: rotate(180deg); }
+      .dsh-wft-search-preview {
+        padding: 5px 7px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 6px;
+        color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-base);
+        font-size: 11.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere;
+      }
+      .dsh-wft-search-mark {
+        padding: 0 1px; border-radius: 2px; color: var(--dsw-alias-label-primary);
+        background: color-mix(in srgb, var(--dsw-alias-brand-primary) 26%, transparent);
+      }
+      .dsh-wft-search-note {
+        margin: 0; color: var(--dsw-alias-label-secondary);
+        font-size: 10.5px; line-height: 1.45; overflow-wrap: anywhere;
+      }
       .dsh-wft-eyebrow {
         display: flex; align-items: center; gap: 6px;
         color: var(--dsw-alias-label-secondary);
@@ -847,6 +1013,14 @@ window.__ModuleLoader__.load({
       }
       .dsh-wft-overview-popover-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
       .dsh-wft-overview-popover-head strong { font-size: 12px; font-weight: 650; }
+      .dsh-wft-overview-popover-actions { display: inline-flex; align-items: center; gap: 6px; }
+      .dsh-wft-overview-expand {
+        appearance: none; display: inline-flex; align-items: center; justify-content: center;
+        height: 24px; padding: 0 8px; border: 1px solid var(--dsw-alias-border-l1);
+        border-radius: 7px; color: var(--dsw-alias-label-primary); background: transparent;
+        font-size: 11.5px; font-weight: 600; line-height: 1; cursor: pointer;
+      }
+      .dsh-wft-overview-expand:hover { border-color: var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); }
       .dsh-wft-overview-close {
         appearance: none; display: inline-flex; align-items: center; justify-content: center;
         width: 24px; height: 24px; padding: 0; border: 1px solid var(--dsw-alias-border-l1);
@@ -854,7 +1028,7 @@ window.__ModuleLoader__.load({
         font-size: 16px; line-height: 1; cursor: pointer;
       }
       .dsh-wft-overview-close:hover { color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l2); }
-      .dsh-wft-overview-scroll { max-height: min(62vh, 460px); overflow: auto; padding: 2px 2px 0; }
+      .dsh-wft-overview-popover-scroll { max-height: min(62vh, 460px); overflow: auto; padding: 2px 2px 0; }
       .dsh-wft-map { display: flex; flex-direction: column; align-items: center; min-width: 0; }
       .dsh-wft-map-row { display: flex; justify-content: center; width: 100%; min-width: 0; }
       .dsh-wft-map-link { display: block; flex: none; width: 1px; height: 11px; background: var(--dsw-alias-border-l2); }
@@ -867,16 +1041,16 @@ window.__ModuleLoader__.load({
       }
       .dsh-wft-map-node:hover { border-color: var(--dsw-alias-border-l2); }
       .dsh-wft-map-node.is-active {
-        border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 52%, var(--dsw-alias-border-l1));
-        color: var(--dsw-alias-brand-primary);
-        background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, var(--dsw-alias-bg-layer-1));
+        border-color: color-mix(in srgb, var(--dsh-wft-active-accent) 52%, var(--dsw-alias-border-l1));
+        color: color-mix(in srgb, var(--dsh-wft-active-accent) 78%, var(--dsw-alias-label-primary));
+        background: color-mix(in srgb, var(--dsh-wft-active-accent) 10%, var(--dsw-alias-bg-layer-1));
       }
       .dsh-wft-map-node.is-done { color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-2); }
       .dsh-wft-map-node.is-pending {
         color: var(--dsw-alias-label-secondary); background: transparent;
         border-style: dashed;
       }
-      .dsh-wft-map-node.is-selected { box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 22%, transparent); }
+      .dsh-wft-map-node.is-selected { box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsh-wft-active-accent) 26%, transparent); }
       .dsh-wft-map-parallel { width: 100%; min-width: 0; }
       .dsh-wft-map-branches {
         position: relative; display: grid;
@@ -901,6 +1075,80 @@ window.__ModuleLoader__.load({
       .dsh-wft-map-branch::before { top: -12px; height: 12px; }
       .dsh-wft-map-branch::after { bottom: -12px; height: 12px; }
       .dsh-wft-map-branch .dsh-wft-map-link { height: 10px; }
+      .dsh-wft-overview-dialog {
+        position: fixed; inset: 0; z-index: 1000;
+        width: 100vw; height: 100vh; max-width: none; max-height: none;
+        margin: 0; padding: 0; border: 0; overflow: hidden;
+        color: var(--dsw-alias-label-primary); background: transparent;
+      }
+      .dsh-wft-overview-dialog:not([open]) { display: none; }
+      .dsh-wft-overview-dialog::backdrop { background: transparent; }
+      .dsh-wft-overview-mask { position: absolute; inset: 0; background: rgba(0, 0, 0, .42); }
+      .dsh-wft-overview-panel {
+        position: absolute; z-index: 1;
+        top: 48px;
+        top: max(48px, calc(env(titlebar-area-y, 0px) + env(titlebar-area-height, 0px) + 12px));
+        right: 12px; bottom: 12px; left: 12px;
+        display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden;
+        border: 1px solid var(--dsw-alias-border-l1); border-radius: 14px;
+        color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base);
+        box-shadow: 0 16px 48px rgba(0, 0, 0, .35);
+      }
+      .dsh-wft-overview-toolbar {
+        flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end;
+        gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--dsw-alias-border-l1);
+        background: var(--dsw-alias-bg-layer-1);
+      }
+      .dsh-wft-overview-toolbar-group {
+        display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; max-width: 100%;
+      }
+      .dsh-wft-overview-toolbar-btn {
+        appearance: none; display: inline-flex; align-items: center; justify-content: center;
+        min-width: 30px; height: 30px; padding: 0 8px;
+        border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px;
+        color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-1);
+        font: inherit; font-size: 12px; font-weight: 600; line-height: 1; cursor: pointer;
+      }
+      .dsh-wft-overview-toolbar-btn:hover:not(:disabled) {
+        color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l2);
+        background: var(--dsw-alias-bg-layer-2);
+      }
+      .dsh-wft-overview-toolbar-btn:disabled { opacity: .5; cursor: not-allowed; }
+      .dsh-wft-overview-toolbar-btn-primary {
+        color: var(--dsw-alias-bg-base); background: var(--dsw-alias-brand-primary);
+        border-color: var(--dsw-alias-brand-primary);
+      }
+      .dsh-wft-overview-toolbar-btn-primary:hover:not(:disabled) {
+        color: var(--dsw-alias-bg-base); border-color: transparent;
+        background: color-mix(in srgb, var(--dsw-alias-brand-primary) 86%, var(--dsw-alias-label-primary));
+      }
+      .dsh-wft-overview-zoom-value {
+        min-width: 44px; text-align: center; color: var(--dsw-alias-label-secondary);
+        font-size: 11.5px; font-variant-numeric: tabular-nums;
+      }
+      .dsh-wft-overview-export-select {
+        height: 30px; padding: 0 6px;
+        border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px;
+        color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base);
+        font: inherit; font-size: 12px;
+      }
+      .dsh-wft-overview-export-select:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
+      .dsh-wft-overview-export-error {
+        flex: 1 1 180px; min-width: 0; color: var(--dsh-wft-error-ink);
+        font-size: 11.5px; line-height: 1.45; overflow-wrap: anywhere;
+      }
+      .dsh-wft-overview-scroll {
+        flex: 1 1 0; min-height: 0; min-width: 0; overflow: auto;
+        padding: 10px; background: var(--dsw-alias-bg-base);
+      }
+      .dsh-wft-overview-svg { display: block; }
+      .dsh-wft-ov-node { cursor: pointer; outline: none; }
+      .dsh-wft-ov-node:hover .dsh-wft-ov-card { stroke-width: 2.2; }
+      .dsh-wft-ov-node:focus-visible .dsh-wft-ov-card { stroke-width: 3; }
+      .dsh-wft-ov-node:focus-visible .dsh-wft-ov-focus { stroke: var(--dsh-wft-active-accent); stroke-width: 2; }
+      @media (max-width: 520px) {
+        .dsh-wft-overview-toolbar { justify-content: flex-start; }
+      }
       .dsh-wft-prompt-view {
         margin-top: 14px; padding: 12px 13px 13px; border: 1px solid var(--dsw-alias-border-l1);
         border-radius: 14px; background: linear-gradient(135deg,
@@ -915,6 +1163,10 @@ window.__ModuleLoader__.load({
       .dsh-wft-prompt-view-title { margin: 0; color: var(--dsw-alias-label-primary); font-size: 17px; font-weight: 650; line-height: 1.36; overflow-wrap: anywhere; }
       .dsh-wft-prompt-copy { width: auto; flex: none; min-height: 32px; padding: 5px 10px; font-size: 12px; }
       .dsh-wft-prompt-view .dsh-wft-prompt-fill { flex: 1 1 0; height: auto; min-height: 180px; max-height: none; }
+      .dsh-wft-prompt-template {
+        flex: none; margin-top: 4px; color: var(--dsw-alias-label-secondary);
+        font-size: 11px; line-height: 1.45; overflow-wrap: anywhere;
+      }
       .dsh-wft-prompt-empty { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 180px; }
       .dsh-wft-prompt-empty h3 { margin: 0; font-size: 14px; font-weight: 650; }
       .dsh-wft-prompt-empty p { margin: 4px 0 0; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.55; }
@@ -1462,6 +1714,13 @@ window.__ModuleLoader__.load({
       h('path', { d: 'M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2' }))
     }
 
+    function SearchIcon({ size = 14, ...rest }) {
+      return h('svg', {
+        viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor',
+        strokeWidth: 1.9, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true, focusable: 'false', ...rest,
+      }, h('circle', { cx: 10.5, cy: 10.5, r: 6.2 }), h('path', { d: 'm15.2 15.2 5 5' }))
+    }
+
     function ChevronIcon({ size = 11, ...rest }) {
       return h('svg', {
         viewBox: '0 0 16 16', width: size, height: size, fill: 'none', stroke: 'currentColor',
@@ -1634,6 +1893,317 @@ window.__ModuleLoader__.load({
       return style?.lineEnding === '\r\n' ? withBom.replace(/\n/g, '\r\n') : withBom
     }
 
+    function sanitizeSearchQuery(value) {
+      return String(value ?? '').replace(/[\r\n]+/g, ' ')
+    }
+
+    function hasActiveSearchQuery(query) {
+      return typeof query === 'string' && query.trim() !== ''
+    }
+
+    function findSearchMatches(text, query) {
+      if (typeof text !== 'string' || !hasActiveSearchQuery(query)) return []
+      const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      let pattern
+      try {
+        pattern = new RegExp(escaped, 'giu')
+      } catch {
+        pattern = new RegExp(escaped, 'gi')
+      }
+      const matches = []
+      let found
+      while ((found = pattern.exec(text)) !== null) {
+        matches.push({ start: found.index, end: found.index + found[0].length })
+        if (found[0].length === 0) pattern.lastIndex += 1
+      }
+      return matches
+    }
+
+    function clampSearchIndex(index, total) {
+      if (!Number.isInteger(total) || total <= 0) return -1
+      if (!Number.isInteger(index) || index < 0) return 0
+      return Math.min(index, total - 1)
+    }
+
+    function stepSearchIndex(index, total, delta) {
+      if (!Number.isInteger(total) || total <= 0) return -1
+      const direction = delta < 0 ? -1 : 1
+      if (!Number.isInteger(index) || index < 0) return direction < 0 ? total - 1 : 0
+      return ((clampSearchIndex(index, total) + direction) % total + total) % total
+    }
+
+    function alignPreviewStart(text, index) {
+      if (index <= 0 || index >= text.length) return index
+      const current = text.charCodeAt(index)
+      const previous = text.charCodeAt(index - 1)
+      return current >= 0xDC00 && current <= 0xDFFF && previous >= 0xD800 && previous <= 0xDBFF
+        ? index - 1
+        : index
+    }
+
+    function alignPreviewEnd(text, index) {
+      if (index <= 0 || index >= text.length) return index
+      const previous = text.charCodeAt(index - 1)
+      const current = text.charCodeAt(index)
+      return previous >= 0xD800 && previous <= 0xDBFF && current >= 0xDC00 && current <= 0xDFFF
+        ? index + 1
+        : index
+    }
+
+    function createSearchPreview(text, start, end) {
+      if (typeof text !== 'string' || !Number.isInteger(start) || !Number.isInteger(end)) return null
+      const matchStart = Math.max(0, Math.min(start, text.length))
+      const matchEnd = Math.max(matchStart, Math.min(end, text.length))
+      let from = alignPreviewStart(text, Math.max(0, matchStart - SEARCH_PREVIEW_RADIUS))
+      let to = alignPreviewEnd(text, Math.min(text.length, matchEnd + SEARCH_PREVIEW_RADIUS))
+      if (from === matchStart) from = alignPreviewStart(text, Math.max(0, from - 1))
+      if (to === matchEnd) to = alignPreviewEnd(text, Math.min(text.length, to + 1))
+      const clean = value => value.replace(/\s+/g, ' ')
+      return {
+        prefix: from > 0,
+        before: clean(text.slice(from, matchStart)),
+        match: clean(text.slice(matchStart, matchEnd)),
+        after: clean(text.slice(matchEnd, to)),
+        suffix: to < text.length,
+      }
+    }
+
+    function searchPreviewForMatch(view, match, sourceText) {
+      const text = view === 'source' ? sourceText : match?.node?.nodeValue
+      if (typeof text !== 'string') return null
+      return createSearchPreview(text, match.start, match.end)
+    }
+
+    function createSearchViewState() {
+      return {
+        query: '', resolvedQuery: '', active: -1, count: 0, pending: false,
+        preview: null, alignOnSearch: false,
+      }
+    }
+
+    function createSearchState() {
+      return {
+        flow: createSearchViewState(),
+        prompt: createSearchViewState(),
+        source: createSearchViewState(),
+      }
+    }
+
+    function updateSearchViewState(previous, view, patch) {
+      if (view !== 'flow' && view !== 'prompt' && view !== 'source') return previous
+      const current = previous?.[view] ?? createSearchViewState()
+      const changes = typeof patch === 'function' ? patch(current) : patch
+      if (changes === null || changes === undefined) return previous
+      return { ...previous, [view]: { ...current, ...changes } }
+    }
+
+    function reconcileSearchResult(current, query, count) {
+      const total = Number.isInteger(count) && count > 0 ? count : 0
+      const queryChanged = query !== (current?.resolvedQuery ?? '')
+      const active = queryChanged
+        ? (total > 0 ? 0 : -1)
+        : clampSearchIndex(current?.active ?? -1, total)
+      return {
+        queryChanged,
+        active,
+        align: current?.alignOnSearch === true && active >= 0,
+      }
+    }
+
+    function searchHighlightsSupported(
+      host = typeof CSS !== 'undefined' ? CSS : null,
+      HighlightCtor = typeof Highlight !== 'undefined' ? Highlight : null,
+    ) {
+      return host !== null && host !== undefined
+        && host.highlights !== null && host.highlights !== undefined
+        && typeof host.highlights.set === 'function'
+        && typeof host.highlights.delete === 'function'
+        && typeof HighlightCtor === 'function'
+    }
+
+    function searchPreviewRequired(view, highlightsSupported) {
+      return view === 'source' || highlightsSupported !== true
+    }
+
+    let searchHighlightSeed = 0
+
+    function createSearchHighlightSet() {
+      const id = `dsh-wft-search-${++searchHighlightSeed}`
+      const all = `${id}-all`
+      const current = `${id}-current`
+      return {
+        all,
+        current,
+        css: `::highlight(${all}) { background-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 24%, transparent); color: inherit; }
+          ::highlight(${current}) { background-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 48%, var(--dsw-alias-bg-base)); color: var(--dsw-alias-label-primary); text-decoration: underline; }`,
+      }
+    }
+
+    function clearSearchHighlights(set) {
+      if (!searchHighlightsSupported() || set === null || set === undefined) return
+      try {
+        CSS.highlights.delete(set.all)
+        CSS.highlights.delete(set.current)
+      } catch { /* the highlight registry is best-effort */ }
+    }
+
+    function createSearchRange(match) {
+      const node = match?.node
+      const doc = node?.ownerDocument
+      if (doc === null || doc === undefined || typeof doc.createRange !== 'function') return null
+      try {
+        const range = doc.createRange()
+        range.setStart(node, match.start)
+        range.setEnd(node, match.end)
+        return range
+      } catch {
+        return null
+      }
+    }
+
+    function applySearchHighlights(set, view, matches, active) {
+      clearSearchHighlights(set)
+      if (view === 'source' || !searchHighlightsSupported() || set === null || set === undefined) return false
+      if (!Array.isArray(matches) || matches.length === 0) return false
+      try {
+        const all = new Highlight()
+        let count = 0
+        const visibleLimit = Math.min(matches.length, SEARCH_HIGHLIGHT_LIMIT)
+        for (let index = 0; index < visibleLimit; index += 1) {
+          const range = createSearchRange(matches[index])
+          if (range === null) continue
+          all.add(range)
+          count += 1
+        }
+        if (count > 0) CSS.highlights.set(set.all, all)
+        if (Number.isInteger(active) && active >= 0 && active < matches.length) {
+          const activeRange = createSearchRange(matches[active])
+          if (activeRange !== null) {
+            const current = new Highlight()
+            current.add(activeRange)
+            CSS.highlights.set(set.current, current)
+          }
+        }
+        return count > 0
+      } catch {
+        clearSearchHighlights(set)
+        return false
+      }
+    }
+
+    function scanSearchDom(root, query) {
+      if (root === null || root === undefined || typeof root.querySelectorAll !== 'function') return []
+      if (!hasActiveSearchQuery(query)) return []
+      const items = []
+      const elements = root.querySelectorAll('[data-wf-search-text]')
+      for (let elementIndex = 0; elementIndex < elements.length; elementIndex += 1) {
+        const element = elements[elementIndex]
+        if (element.hidden === true) continue
+        const doc = element.ownerDocument
+        if (doc === null || doc === undefined || typeof doc.createTreeWalker !== 'function') continue
+        const walker = doc.createTreeWalker(element, 4)
+        let node = walker.nextNode()
+        while (node !== null) {
+          if (typeof node.nodeValue === 'string' && node.nodeValue !== '') {
+            const matches = findSearchMatches(node.nodeValue, query)
+            for (let matchIndex = 0; matchIndex < matches.length; matchIndex += 1) {
+              items.push({ node, start: matches[matchIndex].start, end: matches[matchIndex].end })
+            }
+          }
+          node = walker.nextNode()
+        }
+      }
+      return items
+    }
+
+    function scrollSearchRangeIntoContainer(root, container, match) {
+      if (root === null || root === undefined || container === null || container === undefined) return
+      const range = createSearchRange(match)
+      if (range === null) return
+      let rect = range.getBoundingClientRect()
+      if (typeof range.getClientRects === 'function') {
+        const rects = range.getClientRects()
+        if (rects !== null && rects !== undefined && rects.length > 0) rect = rects[0]
+      }
+      if (rect === null || rect === undefined || typeof rect.top !== 'number') return
+      const rootRect = root.getBoundingClientRect()
+      const containerRect = container.getBoundingClientRect()
+      let visibleTop = containerRect.top
+      if (container === root) {
+        const header = root.querySelector('.dsh-wft-head-wrap')
+        if (header !== null && typeof header.getBoundingClientRect === 'function') {
+          visibleTop = header.getBoundingClientRect().bottom
+        }
+      }
+      const visibleHeight = Math.max(1, container.clientHeight - (visibleTop - containerRect.top))
+      const targetTop = visibleTop + visibleHeight / 2
+      const delta = rect.top + rect.height / 2 - targetTop
+      if (typeof container.scrollTop === 'number') container.scrollTop += delta
+    }
+
+    function scrollSourceMatchIntoView(textarea, text, start) {
+      if (textarea === null || textarea === undefined || typeof textarea.getBoundingClientRect !== 'function') return
+      if (typeof text !== 'string') return
+      const doc = textarea.ownerDocument
+      if (doc === null || doc === undefined || doc.body === null || doc.body === undefined) return
+      const offset = Math.max(0, Math.min(start, text.length))
+      const view = doc.defaultView
+      const computed = view !== null && view !== undefined && typeof view.getComputedStyle === 'function'
+        ? view.getComputedStyle(textarea)
+        : null
+      const mirror = doc.createElement('div')
+      mirror.setAttribute('aria-hidden', 'true')
+      mirror.setAttribute('data-wf-search-mirror', '')
+      mirror.style.position = 'fixed'
+      mirror.style.left = '-10000px'
+      mirror.style.top = '0'
+      mirror.style.visibility = 'hidden'
+      mirror.style.pointerEvents = 'none'
+      mirror.style.boxSizing = 'border-box'
+      mirror.style.display = 'block'
+      mirror.style.whiteSpace = 'pre'
+      mirror.style.overflow = 'hidden'
+      mirror.style.width = `${textarea.clientWidth}px`
+      const copied = [
+        'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'fontVariant', 'lineHeight',
+        'letterSpacing', 'wordSpacing', 'textTransform', 'textIndent', 'tabSize',
+        'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
+      ]
+      if (computed !== null && computed !== undefined) {
+        for (let index = 0; index < copied.length; index += 1) {
+          const property = copied[index]
+          if (computed[property] !== undefined) mirror.style[property] = computed[property]
+        }
+      }
+      mirror.textContent = text.slice(0, offset)
+      const marker = doc.createElement('span')
+      marker.textContent = '\u200b'
+      mirror.appendChild(marker)
+      doc.body.appendChild(mirror)
+      try {
+        const lineHalf = typeof marker.offsetHeight === 'number' ? marker.offsetHeight / 2 : 0
+        const nextTop = marker.offsetTop + lineHalf - textarea.clientHeight / 2
+        const nextLeft = marker.offsetLeft - textarea.clientWidth / 2
+        if (typeof textarea.scrollTop === 'number') textarea.scrollTop = Math.max(0, nextTop)
+        if (typeof textarea.scrollLeft === 'number') textarea.scrollLeft = Math.max(0, nextLeft)
+      } finally {
+        if (typeof mirror.remove === 'function') mirror.remove()
+        else if (mirror.parentNode !== null && mirror.parentNode !== undefined) mirror.parentNode.removeChild(mirror)
+      }
+    }
+
+    function scrollSearchMatchIntoView(root, view, match, sourceText) {
+      if (root === null || root === undefined || match === null || match === undefined) return
+      if (view === 'source') {
+        const textarea = root.querySelector('[data-wf-source-editor]')
+        scrollSourceMatchIntoView(textarea, sourceText, match.start)
+        return
+      }
+      const selector = view === 'prompt' ? '.dsh-wft-prompt' : null
+      const container = selector === null ? root : root.querySelector(selector)
+      if (container !== null && container !== undefined) scrollSearchRangeIntoContainer(root, container, match)
+    }
+
     function formatHistoryTime(value) {
       const date = new Date(value)
       if (Number.isNaN(date.getTime())) return ''
@@ -1783,7 +2353,10 @@ window.__ModuleLoader__.load({
             'aria-label': itemLabel(item, index),
             'data-wf-checklist-check': index,
           }),
-          h('span', { className: `dsh-wft-checklist-text${item.checked === true ? ' is-done' : ''}` }, item.text)))))
+          h('span', {
+            className: `dsh-wft-checklist-text${item.checked === true ? ' is-done' : ''}`,
+            'data-wf-search-text': '',
+          }, item.text)))))
       const actions = editingMode
         ? h('div', { className: 'dsh-wft-checklist-actions' },
           !readOnly ? h('button', {
@@ -1929,10 +2502,10 @@ window.__ModuleLoader__.load({
         stage.status === 'done' ? h(CheckIcon, { size: 14 }) : String(stage.index + 1)),
       h('div', { className: 'dsh-wft-step-body' },
         h('div', { className: 'dsh-wft-step-head' },
-          h('span', { className: 'dsh-wft-step-title' }, stage.title),
+          h('span', { className: 'dsh-wft-step-title', 'data-wf-search-text': '' }, stage.title),
           h(Badge, { t, status: stage.status })),
         h('div', { className: 'dsh-wft-step-meta' },
-          h('span', { className: 'dsh-wft-step-id' }, stage.id),
+          h('span', { className: 'dsh-wft-step-id', 'data-wf-search-text': '' }, stage.id),
           stage.status === 'active' && typeof onAdvance === 'function'
             ? h('button', {
               type: 'button', className: 'dsh-wft-step-advance',
@@ -2083,27 +2656,124 @@ window.__ModuleLoader__.load({
             rollingBack ? t('history.rollingBack') : t('history.rollback'))))))
     }
 
+    function SearchBar({
+      t, view = 'flow', query = '', activeIndex = -1, count = 0, busy = false,
+      preview = null, showPreview = false, note = '', inputRef,
+      onChange, onCompositionStart, onCompositionEnd, onNavigate, onClear, onClose,
+    }) {
+      const activeQuery = hasActiveSearchQuery(query)
+      const navigationDisabled = busy || activeQuery !== true || count <= 0 || activeIndex < 0
+      let statusText = ''
+      if (activeQuery) {
+        if (busy) statusText = t('search.searching')
+        else if (count <= 0) statusText = t('search.noResults')
+        else statusText = `${Math.max(activeIndex, 0) + 1} / ${count}`
+      }
+      const placeholderKey = `search.placeholder.${view}`
+      const placeholder = t(placeholderKey)
+      const composing = event => event?.nativeEvent?.isComposing === true
+        || event?.isComposing === true || event?.keyCode === 229
+      const readValue = event => {
+        if (typeof event?.currentTarget?.value === 'string') return event.currentTarget.value
+        if (typeof event?.target?.value === 'string') return event.target.value
+        return ''
+      }
+      const onPanelKeyDown = event => {
+        if (composing(event) || event?.key !== 'Escape') return
+        event.preventDefault?.()
+        event.stopPropagation?.()
+        onClose?.()
+      }
+      const onInputKeyDown = event => {
+        if (composing(event) || event?.key !== 'Enter') return
+        event.preventDefault?.()
+        event.stopPropagation?.()
+        onNavigate?.(event.shiftKey === true ? -1 : 1)
+      }
+      const previewVisible = showPreview === true && busy !== true && activeIndex >= 0
+        && preview !== null && preview !== undefined
+      return h('section', {
+        id: 'dsh-wft-search-panel', className: 'dsh-wft-search-bar', role: 'search',
+        'aria-label': `${t('search.landmark')} · ${t(`view.${view}`)}`,
+        'data-wf-search-panel': '', 'data-wf-search-view': view, onKeyDown: onPanelKeyDown,
+      },
+      h('div', { className: 'dsh-wft-search-input-row' },
+        h('input', {
+          ref: inputRef, type: 'text', className: 'dsh-wft-search-input', value: query,
+          placeholder: placeholder === placeholderKey ? '' : placeholder,
+          'aria-label': `${t('search.inputLabel')} · ${t(`view.${view}`)}`,
+          'aria-describedby': note === '' ? undefined : 'dsh-wft-search-note',
+          onChange: event => onChange?.(event.target.value),
+          onCompositionStart: () => onCompositionStart?.(),
+          onCompositionEnd: event => onCompositionEnd?.(readValue(event)),
+          onKeyDown: onInputKeyDown, autoFocus: true, autoComplete: 'off', spellCheck: false,
+          'data-wf-search-input': '',
+        })),
+      h('div', { className: 'dsh-wft-search-meta' },
+        h('span', {
+          className: 'dsh-wft-search-count', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true',
+          'data-wf-search-count': '', 'data-wf-search-state': !activeQuery ? 'inactive' : busy ? 'busy' : count <= 0 ? 'empty' : 'results',
+        }, statusText),
+        query !== ''
+          ? h('button', {
+            type: 'button', className: 'dsh-wft-search-text-btn', onClick: onClear,
+            'aria-label': t('search.clear'), title: t('search.clear'), 'data-wf-search-clear': '',
+          }, t('search.clear'))
+          : null,
+        h('button', {
+          type: 'button', className: 'dsh-wft-search-nav', onClick: () => onNavigate?.(-1),
+          disabled: navigationDisabled, 'aria-label': t('search.previous'), title: t('search.previous'),
+          'data-wf-search-prev': '',
+        }, h(ChevronIcon, { size: 11, className: 'dsh-wft-search-prev-icon' })),
+        h('button', {
+          type: 'button', className: 'dsh-wft-search-nav', onClick: () => onNavigate?.(1),
+          disabled: navigationDisabled, 'aria-label': t('search.next'), title: t('search.next'),
+          'data-wf-search-next': '',
+        }, h(ChevronIcon, { size: 11 })),
+        h('button', {
+          type: 'button', className: 'dsh-wft-search-nav', onClick: onClose,
+          'aria-label': t('search.close'), title: t('search.close'), 'data-wf-search-close': '',
+        }, '×')),
+      previewVisible
+        ? h('div', {
+          className: 'dsh-wft-search-preview', role: 'group',
+          'aria-label': t('search.preview'), 'data-wf-search-preview': '',
+        },
+        preview.prefix === true ? '…' : '', preview.before,
+        h('mark', { className: 'dsh-wft-search-mark' }, preview.match),
+        preview.after, preview.suffix === true ? '…' : '')
+        : null,
+      note !== ''
+        ? h('p', { id: 'dsh-wft-search-note', className: 'dsh-wft-search-note' }, note)
+        : null)
+    }
+
     function Header({
       t, snapshot, refreshing, onRefresh, updateAvailable = false,
-      view = 'flow', onSelectView, overviewOpen = false, onToggleOverview, overviewContent = null,
+      view = 'flow', onSelectView, overviewPreviewOpen = false, onToggleOverview,
+      onExpandOverview, overviewContent = null, overviewButtonRef = null,
+      searchOpen = false, onToggleSearch, searchBar = null, searchButtonRef,
     }) {
       const title = snapshot?.state?.project ?? snapshot?.projectDirectoryName ?? t('tab.title')
       const showViews = typeof onSelectView === 'function'
-      const showOverview = view === 'flow' && typeof onToggleOverview === 'function' && overviewContent !== null
+      const hasOverviewState = snapshot?.state !== null && snapshot?.state !== undefined
+      const showOverview = view === 'flow' && hasOverviewState && typeof onToggleOverview === 'function'
       const refreshButton = h('button', {
         type: 'button', className: 'dsh-wft-icon-btn', onClick: onRefresh, disabled: refreshing,
         title: t('action.refresh'), 'aria-label': t('action.refresh'), 'data-wf-refresh': '',
       }, h(RefreshIcon, { className: refreshing ? 'dsh-wft-spin' : undefined }), h('span', null, t('action.refreshShort')))
       const overviewButton = showOverview
         ? h('button', {
-          type: 'button',
-          className: `dsh-wft-icon-btn${overviewOpen === true ? ' is-active' : ''}`,
-          onClick: onToggleOverview, 'aria-expanded': overviewOpen === true ? 'true' : 'false',
-          'aria-controls': 'dsh-wft-overview-popover',
-          title: overviewOpen === true ? t('overview.close') : t('overview.button'),
+          type: 'button', ref: overviewButtonRef,
+          className: `dsh-wft-icon-btn${overviewPreviewOpen === true ? ' is-active' : ''}`,
+          onClick: onToggleOverview, 'aria-expanded': overviewPreviewOpen === true ? 'true' : 'false',
+          'aria-haspopup': 'dialog', 'aria-controls': 'dsh-wft-overview-popover',
+          title: overviewPreviewOpen === true ? t('overview.close') : t('overview.button'),
           'data-wf-overview-toggle': '',
         }, h(WorkflowIcon, { size: 13 }), h('span', null, t('overview.button')))
         : null
+      const showOverviewPopover = showOverview && overviewPreviewOpen === true
+        && overviewContent !== null && overviewContent !== undefined
       return h('header', { className: 'dsh-wft-head-wrap' },
         h('div', { className: 'dsh-wft-head' },
           h('div', { className: 'dsh-wft-head-main' },
@@ -2111,19 +2781,30 @@ window.__ModuleLoader__.load({
             h('h2', { className: 'dsh-wft-project' }, title)),
           view === 'source' ? null : h('div', { className: 'dsh-wft-head-actions' }, overviewButton, refreshButton)),
         showViews
-          ? h('div', {
-            className: 'dsh-wft-view-tabs', role: 'group', 'aria-label': t('view.label'), 'data-wf-view-tabs': '',
-          }, ...['flow', 'prompt', 'source'].map(candidate => {
-            const selected = candidate === view
-            return h('button', {
-              key: candidate, type: 'button',
-              className: `dsh-wft-view-tab${selected ? ' is-selected' : ''}`,
-              onClick: () => onSelectView(candidate),
-              'aria-pressed': selected ? 'true' : 'false',
-              'data-wf-view-tab': candidate,
-            }, t(`view.${candidate}`))
-          }))
+          ? h('div', { className: 'dsh-wft-view-row' },
+            h('div', {
+              className: 'dsh-wft-view-tabs', role: 'group', 'aria-label': t('view.label'), 'data-wf-view-tabs': '',
+            }, ...['flow', 'prompt', 'source'].map(candidate => {
+              const selected = candidate === view
+              return h('button', {
+                key: candidate, type: 'button',
+                className: `dsh-wft-view-tab${selected ? ' is-selected' : ''}`,
+                onClick: () => onSelectView(candidate),
+                'aria-pressed': selected ? 'true' : 'false',
+                'data-wf-view-tab': candidate,
+              }, t(`view.${candidate}`))
+            })),
+            typeof onToggleSearch === 'function'
+              ? h('button', {
+                ref: searchButtonRef, type: 'button',
+                className: `dsh-wft-icon-btn dsh-wft-search-toggle${searchOpen === true ? ' is-active' : ''}`,
+                onClick: onToggleSearch, 'aria-expanded': searchOpen === true ? 'true' : 'false',
+                'aria-controls': 'dsh-wft-search-panel', 'aria-label': t('search.open'), title: t('search.open'),
+                'data-wf-search-toggle': '',
+              }, h(SearchIcon, { size: 13 }), h('span', null, t('search.button')))
+              : null)
           : null,
+        searchOpen === true && searchBar !== null && searchBar !== undefined ? searchBar : null,
         view === 'source' || updateAvailable !== true
           ? null
           : h('button', {
@@ -2132,18 +2813,27 @@ window.__ModuleLoader__.load({
             'data-wf-update': '',
           }, h(RefreshIcon, { size: 14 }), h('span', null, t('update.available')),
           h('span', { className: 'dsh-wft-update-action' }, t('update.action'))),
-        showOverview && overviewOpen === true
+        showOverviewPopover
           ? h('div', {
             id: 'dsh-wft-overview-popover', className: 'dsh-wft-overview-popover',
             role: 'dialog', 'aria-label': t('overview.title'), 'data-wf-overview-popover': '',
           },
           h('div', { className: 'dsh-wft-overview-popover-head' },
             h('strong', null, t('overview.title')),
-            h('button', {
-              type: 'button', className: 'dsh-wft-overview-close', onClick: onToggleOverview,
-              'aria-label': t('overview.close'), 'data-wf-overview-close': '',
-            }, '×')),
-          h('div', { className: 'dsh-wft-overview-scroll' }, overviewContent))
+            h('div', { className: 'dsh-wft-overview-popover-actions' },
+              h('button', {
+                type: 'button', className: 'dsh-wft-overview-expand', onClick: onExpandOverview,
+                title: t('overview.expandLabel'), 'aria-label': t('overview.expandLabel'),
+                'data-wf-overview-expand': '',
+              }, t('overview.expand')),
+              h('button', {
+                type: 'button', className: 'dsh-wft-overview-close', onClick: onToggleOverview,
+                title: t('overview.close'), 'aria-label': t('overview.close'),
+                'data-wf-overview-close': '',
+              }, '×'))),
+          h('div', {
+            className: 'dsh-wft-overview-popover-scroll', 'data-wf-overview-popover-scroll': '',
+          }, overviewContent))
           : null)
     }
 
@@ -2170,7 +2860,1252 @@ window.__ModuleLoader__.load({
       return h('span', { className: `dsh-wft-badge dsh-wft-badge-${status}` }, t(`status.${status}`))
     }
 
-    function OverviewMap({ t, state, selectedId = null, onSelectStage }) {
+    const OVERVIEW_FONT_FAMILY = '"Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif'
+    const OVERVIEW_MIN_WIDTH = 720
+    const OVERVIEW_SIDE_PADDING = 48
+    const OVERVIEW_MAIN_WIDTH = 280
+    const OVERVIEW_BRANCH_WIDTH = 208
+    const OVERVIEW_COLUMN_GAP = 32
+    const OVERVIEW_NODE_GAP = 28
+    const OVERVIEW_BLOCK_GAP = 30
+    const OVERVIEW_ZOOM_MIN = 0.5
+    const OVERVIEW_ZOOM_MAX = 2
+    const OVERVIEW_ZOOM_STEP = 0.25
+    const OVERVIEW_READABLE_ZOOM = 0.75
+    const OVERVIEW_EXPORT_FORMATS = ['svg', 'png']
+    const OVERVIEW_DOWNLOAD_CLEANUP_MS = 60000
+    const OVERVIEW_ACTIVE_BLUE = '#2d68ee'
+    let overviewMeasureCanvas = null
+    let overviewMeasureContext = null
+
+    const OVERVIEW_THEME_TOKENS = [
+      { key: 'background', property: 'backgroundColor', css: 'var(--dsw-alias-bg-base)', fallback: '#ffffff' },
+      { key: 'text', property: 'color', css: 'var(--dsw-alias-label-primary)', fallback: '#1f2328' },
+      { key: 'textSecondary', property: 'color', css: 'var(--dsw-alias-label-secondary)', fallback: '#6b7280' },
+      { key: 'border', property: 'borderTopColor', css: 'var(--dsw-alias-border-l1)', fallback: '#d9dee7' },
+      { key: 'edge', property: 'borderTopColor', css: 'var(--dsw-alias-border-l2)', fallback: '#b8c0ce' },
+      { key: 'doneFill', property: 'backgroundColor', css: 'color-mix(in srgb, var(--dsw-alias-state-success-primary) 10%, var(--dsw-alias-bg-base))', fallback: '#edf7f0' },
+      { key: 'doneBorder', property: 'borderTopColor', css: 'color-mix(in srgb, var(--dsw-alias-state-success-primary) 42%, var(--dsw-alias-border-l1))', fallback: '#9ccfae' },
+      { key: 'doneInk', property: 'color', css: 'color-mix(in srgb, var(--dsw-alias-state-success-primary) 42%, var(--dsw-alias-label-primary))', fallback: '#2f7a4c' },
+      { key: 'activeFill', property: 'backgroundColor', css: `color-mix(in srgb, ${OVERVIEW_ACTIVE_BLUE} 12%, var(--dsw-alias-bg-base))`, fallback: '#edf3ff' },
+      { key: 'activeBorder', property: 'borderTopColor', css: `color-mix(in srgb, ${OVERVIEW_ACTIVE_BLUE} 60%, var(--dsw-alias-border-l1))`, fallback: '#7aa7f5' },
+      { key: 'activeInk', property: 'color', css: OVERVIEW_ACTIVE_BLUE, fallback: OVERVIEW_ACTIVE_BLUE },
+      { key: 'activeBadgeFill', property: 'backgroundColor', css: OVERVIEW_ACTIVE_BLUE, fallback: OVERVIEW_ACTIVE_BLUE },
+      { key: 'pendingFill', property: 'backgroundColor', css: 'color-mix(in srgb, var(--dsw-alias-label-secondary) 4%, var(--dsw-alias-bg-base))', fallback: '#f7f8fa' },
+      { key: 'pendingBorder', property: 'borderTopColor', css: 'color-mix(in srgb, var(--dsw-alias-label-secondary) 38%, var(--dsw-alias-border-l1))', fallback: '#b8c0ce' },
+      { key: 'pendingInk', property: 'color', css: 'var(--dsw-alias-label-secondary)', fallback: '#6b7280' },
+    ]
+
+    function parseOverviewColor(value) {
+      if (typeof value !== 'string') return null
+      const trimmed = value.trim().toLowerCase()
+      const hex = trimmed.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/)
+      if (hex !== null) {
+        const raw = hex[1].length === 3
+          ? hex[1].split('').map(char => char + char).join('')
+          : hex[1]
+        return {
+          r: parseInt(raw.slice(0, 2), 16),
+          g: parseInt(raw.slice(2, 4), 16),
+          b: parseInt(raw.slice(4, 6), 16),
+        }
+      }
+      const rgb = trimmed.match(/^rgba?\(\s*([0-9.]+%?)\s*[,\s]\s*([0-9.]+%?)\s*[,\s]\s*([0-9.]+%?)(?:\s*[,/]\s*[0-9.]+%?)?\s*\)$/)
+      if (rgb === null) return null
+      const channel = (part) => {
+        const number = part.endsWith('%') ? parseFloat(part) * 2.55 : parseFloat(part)
+        return Number.isFinite(number) ? Math.max(0, Math.min(255, number)) : null
+      }
+      const r = channel(rgb[1])
+      const g = channel(rgb[2])
+      const b = channel(rgb[3])
+      if (r === null || g === null || b === null) return null
+      return { r, g, b }
+    }
+
+    function overviewRelativeLuminance(color) {
+      const rgb = parseOverviewColor(color)
+      if (rgb === null) return null
+      const linear = (channel) => {
+        const value = channel / 255
+        return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+      }
+      return 0.2126 * linear(rgb.r) + 0.7152 * linear(rgb.g) + 0.0722 * linear(rgb.b)
+    }
+
+    function overviewContrastRatio(first, second) {
+      const a = overviewRelativeLuminance(first)
+      const b = overviewRelativeLuminance(second)
+      if (a === null || b === null) return null
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+    }
+
+    function overviewReadableTextColor(background) {
+      const light = '#ffffff'
+      const dark = '#111827'
+      const lightRatio = overviewContrastRatio(light, background)
+      const darkRatio = overviewContrastRatio(dark, background)
+      if (lightRatio === null || darkRatio === null) return light
+      return lightRatio >= darkRatio ? light : dark
+    }
+
+    function overviewCssTheme() {
+      const theme = Object.fromEntries(OVERVIEW_THEME_TOKENS.map(token => [token.key, token.css]))
+      theme.activeBadgeText = overviewReadableTextColor(theme.activeBadgeFill)
+      return theme
+    }
+
+    function resolveOverviewLanguage(t) {
+      try {
+        if (typeof t === 'function' && t('overview.title') === en['overview.title']) return 'en'
+      } catch { /* fall back to Chinese */ }
+      return 'zh'
+    }
+
+    function isConcreteOverviewColor(value) {
+      if (typeof value !== 'string') return false
+      const trimmed = value.trim()
+      const lower = trimmed.toLowerCase()
+      if (trimmed === '' || lower === 'currentcolor' || lower === 'transparent') return false
+      const zeroAlpha = '(?:0(?:\\.0+)?|\\.0+)%?'
+      if (new RegExp(`^(?:rgba|hsla)\\([^)]*[,/]\\s*${zeroAlpha}\\s*\\)$`).test(lower)) return false
+      if (new RegExp(`^(?:rgb|hsl)a?\\([^)]*\\/\\s*${zeroAlpha}\\s*\\)$`).test(lower)) return false
+      return !/(?:var|color-mix)\(/i.test(trimmed)
+    }
+
+    function resolveOverviewTheme(rootElement, options = {}) {
+      const result = {}
+      if (typeof options.readColor === 'function') {
+        for (const token of OVERVIEW_THEME_TOKENS) {
+          const value = options.readColor(token.css, token.key, token)
+          result[token.key] = isConcreteOverviewColor(value) ? value.trim() : token.fallback
+        }
+        result.activeBadgeText = overviewReadableTextColor(result.activeBadgeFill)
+        return result
+      }
+      const doc = options.document ?? (typeof document !== 'undefined' ? document : null)
+      const win = options.window ?? (typeof window !== 'undefined' ? window : null)
+      let probe = null
+      let computed = null
+      try {
+        if (doc !== null && win !== null && typeof doc.createElement === 'function'
+          && typeof win.getComputedStyle === 'function') {
+          probe = doc.createElement('div')
+          probe.setAttribute?.('aria-hidden', 'true')
+          probe.style.position = 'fixed'
+          probe.style.left = '-9999px'
+          probe.style.top = '0'
+          probe.style.visibility = 'hidden'
+          probe.style.pointerEvents = 'none'
+          const parent = rootElement !== null && rootElement !== undefined && typeof rootElement.appendChild === 'function'
+            ? rootElement
+            : doc.body
+          parent?.appendChild?.(probe)
+          computed = win.getComputedStyle(probe)
+        }
+      } catch { probe = null; computed = null }
+      try {
+        for (const token of OVERVIEW_THEME_TOKENS) {
+          let value = ''
+          if (probe !== null && computed !== null) {
+            try {
+              probe.style[token.property] = token.css
+              value = computed[token.property] ?? ''
+            } catch { value = '' }
+          }
+          result[token.key] = isConcreteOverviewColor(value) ? value.trim() : token.fallback
+        }
+      } finally {
+        if (probe !== null && probe.parentNode !== null && probe.parentNode !== undefined) {
+          try { probe.parentNode.removeChild(probe) } catch { /* best-effort cleanup */ }
+        }
+      }
+      result.activeBadgeText = overviewReadableTextColor(result.activeBadgeFill)
+      return result
+    }
+
+    function overviewFontString(fontSize, fontWeight = 400) {
+      return `${fontWeight} ${fontSize}px ${OVERVIEW_FONT_FAMILY}`
+    }
+
+    function estimateOverviewTextWidth(text, fontSize) {
+      let width = 0
+      for (const char of Array.from(String(text ?? ''))) {
+        const code = char.codePointAt(0) ?? 0
+        if (char === ' ' || char === '\t') width += fontSize * 0.34
+        else if (isCjkLikeChar(char, code) || isCjkClosing(char) || isCjkOpening(char)) width += fontSize
+        else width += fontSize * 0.56
+      }
+      return width
+    }
+
+    function measureOverviewText(text, style = {}) {
+      const value = String(text ?? '')
+      const fontSize = style.fontSize ?? 13
+      const fontWeight = style.fontWeight ?? 400
+      const font = overviewFontString(fontSize, fontWeight)
+      if (typeof style.measureText === 'function') {
+        try {
+          const measured = style.measureText(value, { fontSize, fontWeight, fontFamily: OVERVIEW_FONT_FAMILY, font })
+          if (typeof measured === 'number' && Number.isFinite(measured)) return Math.max(0, measured)
+        } catch { /* fall through to canvas / heuristic measurement */ }
+      }
+      try {
+        if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+          if (overviewMeasureCanvas === null) overviewMeasureCanvas = document.createElement('canvas')
+          if (overviewMeasureContext === null && typeof overviewMeasureCanvas.getContext === 'function') {
+            overviewMeasureContext = overviewMeasureCanvas.getContext('2d')
+          }
+          if (overviewMeasureContext !== null && typeof overviewMeasureContext.measureText === 'function') {
+            overviewMeasureContext.font = font
+            const measured = overviewMeasureContext.measureText(value)
+            if (typeof measured?.width === 'number' && Number.isFinite(measured.width)) {
+              return Math.max(0, measured.width)
+            }
+          }
+        }
+      } catch { /* use deterministic heuristic below */ }
+      return estimateOverviewTextWidth(value, fontSize)
+    }
+
+    function isCjkClosing(char) {
+      return '，。、；：！？）》」』】〕〉”’…'.includes(char)
+    }
+
+    function isCjkOpening(char) {
+      return '（《「『【〔〈“‘'.includes(char)
+    }
+
+    function isCjkLikeChar(char, code = char.codePointAt(0) ?? 0) {
+      return (code >= 0x2e80 && code <= 0x9fff)
+        || (code >= 0xf900 && code <= 0xfaff)
+        || (code >= 0xff00 && code <= 0xffef)
+        || (code >= 0x20000 && code <= 0x2ffff)
+        || (code >= 0x3040 && code <= 0x30ff)
+        || (code >= 0xac00 && code <= 0xd7af)
+        || char === '\u00a0'
+    }
+
+    function wrapOverviewText(text, maxWidth, style = {}) {
+      const limit = Math.max(1, Number.isFinite(Number(maxWidth)) ? Number(maxWidth) : 1)
+      const cache = new Map()
+      const measure = (value) => {
+        if (cache.has(value)) return cache.get(value)
+        const width = measureOverviewText(value, style)
+        cache.set(value, width)
+        return width
+      }
+      const tokens = []
+      let buffer = ''
+      const flush = () => {
+        if (buffer !== '') {
+          tokens.push({ type: 'word', text: buffer })
+          buffer = ''
+        }
+      }
+      for (const char of Array.from(String(text ?? ''))) {
+        if (char === '\n' || char === '\r') {
+          flush()
+          tokens.push({ type: 'newline' })
+        } else if (char === ' ' || char === '\t' || char === '\u3000') {
+          flush()
+          tokens.push({ type: 'space' })
+        } else if (isCjkClosing(char)) {
+          flush()
+          tokens.push({ type: 'closing', text: char })
+        } else if (isCjkOpening(char)) {
+          flush()
+          tokens.push({ type: 'opening', text: char })
+        } else if (isCjkLikeChar(char)) {
+          flush()
+          tokens.push({ type: 'cjk', text: char })
+        } else {
+          buffer += char
+        }
+      }
+      flush()
+
+      const lines = []
+      let line = ''
+      let lineWidth = 0
+      let pendingOpening = ''
+      const pushLine = () => {
+        lines.push(line.replace(/[ \t\u3000]+$/u, ''))
+        line = ''
+        lineWidth = 0
+      }
+      const appendLong = (value) => {
+        for (const char of Array.from(value)) {
+          const width = measure(char)
+          if (line !== '' && lineWidth + width > limit) pushLine()
+          line += char
+          lineWidth += width
+        }
+      }
+      const addToken = (token) => {
+        if (token.type === 'newline') {
+          if (pendingOpening !== '') {
+            line += pendingOpening
+            lineWidth += measure(pendingOpening)
+            pendingOpening = ''
+          }
+          pushLine()
+          return
+        }
+        if (token.type === 'space') {
+          if (pendingOpening !== '') {
+            line += pendingOpening
+            lineWidth += measure(pendingOpening)
+            pendingOpening = ''
+          }
+          if (line === '') return
+          const width = measure(' ')
+          if (lineWidth + width > limit) {
+            pushLine()
+            return
+          }
+          line += ' '
+          lineWidth += width
+          return
+        }
+        if (token.type === 'opening') {
+          pendingOpening += token.text
+          return
+        }
+        let content = token.text
+        if (pendingOpening !== '') {
+          content = pendingOpening + content
+          pendingOpening = ''
+        }
+        const width = measure(content)
+        if (token.type === 'closing') {
+          if (line === '' && lines.length > 0) {
+            lines[lines.length - 1] += content
+            return
+          }
+          line += content
+          lineWidth += width
+          return
+        }
+        if (line !== '' && lineWidth + width > limit) {
+          pushLine()
+          if (token.type === 'closing' && lines.length > 0) {
+            lines[lines.length - 1] += content
+            return
+          }
+        }
+        if (width > limit && (line === '' || token.type === 'word' || token.type === 'cjk')) {
+          if (token.type === 'word') {
+            appendLong(content)
+            return
+          }
+          if (line !== '') pushLine()
+          appendLong(content)
+          return
+        }
+        line += content
+        lineWidth += width
+      }
+      for (const token of tokens) addToken(token)
+      if (pendingOpening !== '') line += pendingOpening
+      if (line !== '' || lines.length === 0) pushLine()
+      return lines.length > 0 ? lines : ['']
+    }
+
+    function roundOverviewNumber(value) {
+      return Math.round(value * 100) / 100
+    }
+
+    function orthogonalOverviewPath(points, radius = 8) {
+      const normalized = []
+      for (const point of Array.isArray(points) ? points : []) {
+        if (!point) continue
+        const last = normalized[normalized.length - 1]
+        if (last !== undefined && last.x === point.x && last.y === point.y) continue
+        normalized.push({ x: roundOverviewNumber(point.x), y: roundOverviewNumber(point.y) })
+      }
+      if (normalized.length < 2) return ''
+      let d = `M${normalized[0].x} ${normalized[0].y}`
+      for (let index = 1; index < normalized.length - 1; index += 1) {
+        const previous = normalized[index - 1]
+        const current = normalized[index]
+        const next = normalized[index + 1]
+        const inLength = Math.hypot(current.x - previous.x, current.y - previous.y)
+        const outLength = Math.hypot(next.x - current.x, next.y - current.y)
+        const corner = Math.min(radius, inLength / 2, outLength / 2)
+        if (!(corner > 0) || (inLength === 0) || (outLength === 0)) {
+          d += ` L${current.x} ${current.y}`
+          continue
+        }
+        const inX = current.x - previous.x
+        const inY = current.y - previous.y
+        const outX = next.x - current.x
+        const outY = next.y - current.y
+        const before = {
+          x: roundOverviewNumber(current.x - (inX / inLength) * corner),
+          y: roundOverviewNumber(current.y - (inY / inLength) * corner),
+        }
+        const after = {
+          x: roundOverviewNumber(current.x + (outX / outLength) * corner),
+          y: roundOverviewNumber(current.y + (outY / outLength) * corner),
+        }
+        d += ` L${before.x} ${before.y} Q${current.x} ${current.y} ${after.x} ${after.y}`
+      }
+      const last = normalized[normalized.length - 1]
+      d += ` L${last.x} ${last.y}`
+      return d
+    }
+
+    function formatOverviewReadDate(readAt, language = 'zh') {
+      if (typeof readAt !== 'string' || readAt.trim() === '') return ''
+      const text = readAt.trim()
+      let date = null
+      const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text)
+      if (dateOnly !== null) {
+        const year = Number(dateOnly[1])
+        const month = Number(dateOnly[2])
+        const day = Number(dateOnly[3])
+        const localDate = new Date(year, month - 1, day)
+        if (localDate.getFullYear() !== year || localDate.getMonth() !== month - 1 || localDate.getDate() !== day) return ''
+        date = localDate
+      } else {
+        date = new Date(text)
+        if (Number.isNaN(date.getTime())) return ''
+      }
+      const pad = value => String(value).padStart(2, '0')
+      const year = date.getFullYear()
+      const month = pad(date.getMonth() + 1)
+      const day = pad(date.getDate())
+      return language === 'en' ? `${month}/${day}/${year}` : `${year}-${month}-${day}`
+    }
+
+    function buildOverviewSummary({ state, t }) {
+      const parts = []
+      if (state?.version === 2 && Array.isArray(state.blocks)) {
+        for (const block of state.blocks) {
+          if (block?.type !== 'parallel') continue
+          const branches = Array.isArray(block.branches) ? block.branches : []
+          const doneBranches = branches.filter(branch => branch.status === 'done'
+            || (branch.counts?.total > 0 && branch.counts.done === branch.counts.total)).length
+          parts.push(`${t('overview.summary.groupPrefix')}${block.title ?? ''}${t('overview.summary.groupMiddle')}${doneBranches}/${branches.length}${t('overview.summary.groupSuffix')}`)
+        }
+      }
+      const counts = state?.counts ?? { done: 0, total: 0 }
+      parts.push(`${t('overview.summary.donePrefix')}${counts.done}/${counts.total}${t('overview.summary.doneSuffix')}`)
+      const stages = Array.isArray(state?.stages) ? state.stages : []
+      if (counts.done === counts.total && counts.total > 0) {
+        parts.push(t('overview.summary.allDone'))
+      } else {
+        const active = stages.filter(stage => stage.status === 'active')
+        if (active.length === 0) parts.push(t('overview.summary.noActive'))
+        else {
+          const labels = active.map(stage => (
+            typeof stage.branchTitle === 'string' && stage.branchTitle !== ''
+              ? `${stage.branchTitle} / ${stage.title}`
+              : stage.title
+          ))
+          parts.push(`${t('overview.summary.current')}${labels.join(t('list.sep'))}`)
+        }
+      }
+      return parts.join(t('overview.summary.separator'))
+    }
+
+    function layoutOverviewNode({ t, stage, x, y, width, metrics = {}, block = null, branch = null, branchIndex = null, measureText = null }) {
+      const status = stage.status === 'done' || stage.status === 'active' ? stage.status : 'pending'
+      const fontSize = 13
+      const lineHeight = 20
+      const topPad = status === 'active' ? 28 : 12
+      const bottomPad = 12
+      const padX = 12
+      const iconWidth = 16
+      const iconGap = 8
+      const textMaxWidth = Math.max(24, width - padX * 2 - iconWidth - iconGap)
+      const measurement = { fontSize, fontWeight: 600, measureText }
+      const lines = wrapOverviewText(stage.title, textMaxWidth, measurement)
+      const height = Math.max(46, topPad + lines.length * lineHeight + bottomPad)
+      const statusLabel = t(`status.${status}`)
+      const groupTitle = block?.type === 'parallel' && typeof block.title === 'string' && block.title !== ''
+        ? block.title
+        : null
+      const groupPart = groupTitle !== null ? ` · ${t('steps.parallelGroup')} ${groupTitle}` : ''
+      const branchTitle = branch?.title ?? null
+      const branchPart = branchTitle !== null && branchTitle !== '' ? ` · ${branchTitle}` : ''
+      const ariaLabel = `${t('overview.locate')} ${stage.title} · ${statusLabel}${groupPart}${branchPart}`
+      const badgeText = status === 'active' ? statusLabel : ''
+      const badgeWidth = status === 'active'
+        ? Math.ceil(measureOverviewText(badgeText, { fontSize: 10.5, fontWeight: 600, measureText })) + 14
+        : 0
+      return {
+        stageId: stage.id,
+        title: stage.title,
+        status,
+        statusLabel,
+        lines,
+        x,
+        y,
+        width,
+        height,
+        fontSize,
+        lineHeight,
+        topPad,
+        bottomPad,
+        padX,
+        iconWidth,
+        iconGap,
+        iconX: x + padX + iconWidth / 2,
+        iconY: y + topPad + lineHeight / 2,
+        textX: x + padX + iconWidth + iconGap,
+        textY: y + topPad + 14,
+        badge: badgeText === ''
+          ? null
+          : {
+            x: x + width - 8 - badgeWidth,
+            y: y + 7,
+            width: badgeWidth,
+            height: 16,
+            text: badgeText,
+            textX: x + width - 8 - badgeWidth / 2,
+            textY: y + 18,
+          },
+        ariaLabel,
+        branchId: branch?.id ?? null,
+        branchTitle,
+        branchIndex,
+        groupId: block?.id ?? null,
+        groupTitle: block?.title ?? null,
+        blockType: block?.type ?? 'stage',
+        metrics,
+      }
+    }
+
+    function buildOverviewModel({ state, snapshot = null, t, language = 'zh', measureText = null } = {}) {
+      const translate = typeof t === 'function' ? t : key => key
+      const stages = Array.isArray(state?.stages) ? state.stages : []
+      if (state === null || state === undefined || stages.length === 0) return null
+      const stageById = new Map(stages.map(stage => [stage.id, stage]))
+      const blockDefs = state.version === 2 && Array.isArray(state.blocks)
+        ? state.blocks
+        : stages.map((stage, index) => ({ type: 'stage', id: `stage-${index}`, stageId: stage.id, title: stage.title }))
+      let maxBranches = 0
+      for (const block of blockDefs) {
+        if (block?.type !== 'parallel') continue
+        maxBranches = Math.max(maxBranches, Array.isArray(block.branches) ? block.branches.length : 0)
+      }
+      const canvasWidth = Math.max(
+        OVERVIEW_MIN_WIDTH,
+        OVERVIEW_SIDE_PADDING * 2 + OVERVIEW_MAIN_WIDTH,
+        maxBranches > 0
+          ? OVERVIEW_SIDE_PADDING * 2 + maxBranches * OVERVIEW_BRANCH_WIDTH + (maxBranches - 1) * OVERVIEW_COLUMN_GAP
+          : 0,
+      )
+      const centerX = canvasWidth / 2
+      const side = OVERVIEW_SIDE_PADDING
+      const titleText = translate('overview.title')
+      const project = typeof state.project === 'string' ? state.project.trim() : ''
+      const workflowFile = typeof snapshot?.workflowFile === 'string' ? snapshot.workflowFile.trim() : ''
+      const readDate = formatOverviewReadDate(snapshot?.readAt, language)
+      const contextParts = []
+      if (project !== '') contextParts.push(project)
+      if (workflowFile !== '') contextParts.push(workflowFile)
+      if (readDate !== '') contextParts.push(`${translate('overview.readAt')} ${readDate}`)
+      const contextText = contextParts.join(' · ')
+      const contextMaxWidth = Math.max(220, Math.min(480, canvasWidth - side * 2 - 170))
+      const contextLines = contextText === ''
+        ? []
+        : wrapOverviewText(contextText, contextMaxWidth, { fontSize: 12, fontWeight: 400, measureText })
+      const contextStyle = { fontSize: 12, lineHeight: 17, fontWeight: 400 }
+      const headerHeight = Math.max(88, contextLines.length === 0 ? 0 : 34 + (contextLines.length - 1) * contextStyle.lineHeight + 16)
+      const legend = []
+      let legendX = side
+      for (const status of ['done', 'active', 'pending']) {
+        const label = translate(`status.${status}`)
+        const textWidth = measureOverviewText(label, { fontSize: 12, fontWeight: 500, measureText })
+        legend.push({
+          status, label, x: legendX, y: 72, iconX: legendX + 7, iconY: 68, textX: legendX + 18,
+          width: textWidth + 18, textWidth,
+        })
+        legendX += textWidth + 18 + 20
+      }
+
+      const nodes = []
+      const branchLabels = []
+      const connections = []
+      const groups = []
+      let contentBottom = headerHeight
+      let cursorY = headerHeight + 8
+      let prev = null
+      const addConnection = (points, type, extra = {}) => {
+        const d = orthogonalOverviewPath(points)
+        if (d === '') return
+        connections.push({
+          key: `conn-${connections.length}`,
+          type,
+          d,
+          points: points.map(point => ({ x: roundOverviewNumber(point.x), y: roundOverviewNumber(point.y) })),
+          ...extra,
+        })
+      }
+
+      blockDefs.forEach((block, blockIndex) => {
+        if (block?.type !== 'parallel') {
+          const stage = stageById.get(block?.stageId ?? block?.id)
+          if (stage === undefined) return
+          const top = cursorY
+          const node = layoutOverviewNode({
+            t: translate, stage, x: centerX - OVERVIEW_MAIN_WIDTH / 2, y: top,
+            width: OVERVIEW_MAIN_WIDTH, block, measureText,
+          })
+          if (prev !== null) addConnection([prev, { x: centerX, y: top }], 'stage-link')
+          nodes.push(node)
+          contentBottom = Math.max(contentBottom, node.y + node.height)
+          prev = { x: centerX, y: node.y + node.height }
+          cursorY = node.y + node.height + OVERVIEW_BLOCK_GAP
+          return
+        }
+        const branches = Array.isArray(block.branches)
+          ? block.branches.filter(branch => branch !== null && branch !== undefined)
+          : []
+        const branchCount = Math.max(branches.length, 1)
+        const totalWidth = branchCount * OVERVIEW_BRANCH_WIDTH + (branchCount - 1) * OVERVIEW_COLUMN_GAP
+        const startX = (canvasWidth - totalWidth) / 2
+        const busY = cursorY
+        const branchX = index => startX + index * (OVERVIEW_BRANCH_WIDTH + OVERVIEW_COLUMN_GAP)
+        const branchCx = index => branchX(index) + OVERVIEW_BRANCH_WIDTH / 2
+        const labelY = busY + 18
+        const labelLineHeight = 17
+        let maxLabelLines = 1
+        const labelLinesByBranch = branches.map(branch => {
+          const lines = wrapOverviewText(branch.title ?? branch.id ?? '', OVERVIEW_BRANCH_WIDTH - 12, {
+            fontSize: 12, fontWeight: 500, measureText,
+          })
+          maxLabelLines = Math.max(maxLabelLines, lines.length)
+          return lines
+        })
+        const labelBlockHeight = maxLabelLines * labelLineHeight
+        const firstCardTop = labelY + labelBlockHeight + 12
+        const groupBranches = []
+        let maxLastBottom = firstCardTop
+        branches.forEach((branch, index) => {
+          const x = branchX(index)
+          const cx = branchCx(index)
+          const lines = labelLinesByBranch[index] ?? [branch.title ?? branch.id ?? '']
+          branchLabels.push({
+            branchId: branch.id,
+            groupId: block.id,
+            groupTitle: block.title,
+            title: branch.title ?? branch.id ?? '',
+            lines,
+            x,
+            y: labelY,
+            width: OVERVIEW_BRANCH_WIDTH,
+            height: labelBlockHeight,
+            backgroundX: x,
+            backgroundY: labelY - 4,
+            backgroundWidth: OVERVIEW_BRANCH_WIDTH,
+            backgroundHeight: labelBlockHeight + 8,
+            textX: cx,
+            textY: labelY + 12,
+            lineHeight: labelLineHeight,
+            fontSize: 12,
+          })
+          const forkPoints = []
+          if (prev !== null) forkPoints.push(prev)
+          forkPoints.push({ x: centerX, y: busY })
+          if (cx !== centerX) forkPoints.push({ x: cx, y: busY })
+          forkPoints.push({ x: cx, y: firstCardTop })
+          addConnection(forkPoints, 'fork-route', {
+            groupId: block.id, branchId: branch.id,
+          })
+          const stageIds = Array.isArray(branch.stageIds) ? branch.stageIds : []
+          let branchCursor = firstCardTop
+          let branchLastBottom = firstCardTop
+          let previousBottom = null
+          let branchStageCount = 0
+          for (const stageId of stageIds) {
+            const stage = stageById.get(stageId)
+            if (stage === undefined) continue
+            const node = layoutOverviewNode({
+              t: translate, stage, x, y: branchCursor, width: OVERVIEW_BRANCH_WIDTH,
+              metrics: { branchIndex: index },
+              block, branch, branchIndex: index, measureText,
+            })
+            if (previousBottom !== null) {
+              addConnection([{ x: cx, y: previousBottom }, { x: cx, y: branchCursor }], 'branch-link', {
+                groupId: block.id, branchId: branch.id,
+              })
+            }
+            nodes.push(node)
+            branchLastBottom = node.y + node.height
+            previousBottom = branchLastBottom
+            branchCursor = branchLastBottom + OVERVIEW_NODE_GAP
+            branchStageCount += 1
+          }
+          maxLastBottom = Math.max(maxLastBottom, branchLastBottom)
+          groupBranches.push({
+            id: branch.id,
+            title: branch.title ?? branch.id ?? '',
+            index,
+            x,
+            width: OVERVIEW_BRANCH_WIDTH,
+            cx,
+            firstCardTop,
+            lastBottom: branchLastBottom,
+            stageCount: branchStageCount,
+            status: branch.status ?? 'pending',
+          })
+        })
+        const joinY = maxLastBottom + OVERVIEW_NODE_GAP
+        branches.forEach((branch, index) => {
+          const groupBranch = groupBranches[index]
+          const joinPoints = [{ x: groupBranch.cx, y: groupBranch.lastBottom }]
+          if (groupBranch.cx !== centerX) joinPoints.push({ x: groupBranch.cx, y: joinY })
+          joinPoints.push({ x: centerX, y: joinY })
+          addConnection(joinPoints, 'join-route', {
+            groupId: block.id, branchId: branch.id,
+          })
+        })
+        groups.push({
+          id: block.id,
+          title: block.title ?? '',
+          type: 'parallel',
+          index: blockIndex,
+          status: block.status ?? 'pending',
+          branchCount: branches.length,
+          doneBranchCount: branches.filter(branch => branch.status === 'done').length,
+          branches: groupBranches,
+          busY,
+          labelY,
+          firstCardTop,
+          joinY,
+        })
+        contentBottom = Math.max(contentBottom, joinY)
+        prev = { x: centerX, y: joinY }
+        cursorY = joinY + OVERVIEW_BLOCK_GAP
+      })
+
+      const summaryText = buildOverviewSummary({ state, t: translate })
+      const summaryMaxWidth = Math.max(120, canvasWidth - side * 2)
+      const summaryLines = wrapOverviewText(summaryText, summaryMaxWidth, { fontSize: 12, fontWeight: 400, measureText })
+      const summaryLineHeight = 18
+      const summary = {
+        x: side,
+        y: contentBottom + 26,
+        text: summaryText,
+        lines: summaryLines,
+        lineHeight: summaryLineHeight,
+        fontSize: 12,
+        textY: contentBottom + 26 + 12,
+      }
+      const canvasHeight = Math.max(220, summary.y + summaryLines.length * summaryLineHeight + 18)
+      return {
+        language,
+        canvas: { width: canvasWidth, height: canvasHeight },
+        constants: {
+          fontFamily: OVERVIEW_FONT_FAMILY,
+          sidePadding: side,
+          mainWidth: OVERVIEW_MAIN_WIDTH,
+          branchWidth: OVERVIEW_BRANCH_WIDTH,
+          columnGap: OVERVIEW_COLUMN_GAP,
+          nodeGap: OVERVIEW_NODE_GAP,
+          blockGap: OVERVIEW_BLOCK_GAP,
+        },
+        header: {
+          height: headerHeight,
+          title: { text: titleText, x: side, y: 44, fontSize: 20, fontWeight: 700 },
+          legend,
+        },
+        context: {
+          text: contextText,
+          lines: contextLines,
+          x: canvasWidth - side,
+          y: 34,
+          lineHeight: contextStyle.lineHeight,
+          fontSize: contextStyle.fontSize,
+          anchor: 'end',
+        },
+        readDate,
+        nodes,
+        branchLabels,
+        connections,
+        groups,
+        summary,
+      }
+    }
+
+    function xmlEscapeOverview(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;')
+    }
+
+    function overviewStatusPalette(theme, status) {
+      if (status === 'done') {
+        return { fill: theme.doneFill, stroke: theme.doneBorder, ink: theme.doneInk, dash: '' }
+      }
+      if (status === 'active') {
+        return {
+          fill: theme.activeFill, stroke: theme.activeBorder, ink: theme.activeInk, dash: '',
+          badgeFill: theme.activeBadgeFill ?? theme.activeInk,
+        }
+      }
+      return { fill: theme.pendingFill, stroke: theme.pendingBorder, ink: theme.pendingInk, dash: '5 4' }
+    }
+
+    function overviewBadgeColors(theme, palette) {
+      const fill = palette?.badgeFill ?? theme?.activeBadgeFill ?? palette?.ink ?? theme?.activeInk ?? OVERVIEW_ACTIVE_BLUE
+      return { fill, text: overviewReadableTextColor(fill) }
+    }
+
+    function renderOverviewSvg(model, theme, options = {}) {
+      if (model === null || model === undefined) return ''
+      const width = model.canvas.width
+      const height = model.canvas.height
+      const titleText = options.title ?? model.header.title.text
+      const parts = []
+      parts.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${xmlEscapeOverview(titleText)}" font-family="${xmlEscapeOverview(OVERVIEW_FONT_FAMILY)}">`)
+      parts.push(`<title>${xmlEscapeOverview(titleText)}</title>`)
+      parts.push(`<rect x="0" y="0" width="${width}" height="${height}" fill="${xmlEscapeOverview(theme.background)}"/>`)
+      for (const connection of model.connections) {
+        parts.push(`<path d="${xmlEscapeOverview(connection.d)}" fill="none" stroke="${xmlEscapeOverview(theme.edge)}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`)
+      }
+      parts.push(`<text x="${model.header.title.x}" y="${model.header.title.y}" font-size="${model.header.title.fontSize}" font-weight="${model.header.title.fontWeight}" fill="${xmlEscapeOverview(theme.text)}">${xmlEscapeOverview(model.header.title.text)}</text>`)
+      for (const item of model.header.legend) {
+        const palette = overviewStatusPalette(theme, item.status)
+        if (item.status === 'done') {
+          parts.push(`<path d="M${item.iconX - 5} ${item.iconY} l3 3 l6 -7" fill="none" stroke="${xmlEscapeOverview(palette.ink)}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`)
+        } else if (item.status === 'active') {
+          parts.push(`<circle cx="${item.iconX}" cy="${item.iconY}" r="4" fill="${xmlEscapeOverview(palette.ink)}"/>`)
+        } else {
+          parts.push(`<circle cx="${item.iconX}" cy="${item.iconY}" r="4.5" fill="none" stroke="${xmlEscapeOverview(palette.ink)}" stroke-width="1.5"/>`)
+        }
+        parts.push(`<text x="${item.textX}" y="${item.y}" font-size="12" font-weight="500" fill="${xmlEscapeOverview(theme.textSecondary)}">${xmlEscapeOverview(item.label)}</text>`)
+      }
+      if (model.context.lines.length > 0) {
+        const tspans = model.context.lines.map((line, index) => `<tspan x="${model.context.x}" dy="${index === 0 ? 0 : model.context.lineHeight}">${xmlEscapeOverview(line)}</tspan>`).join('')
+        parts.push(`<text x="${model.context.x}" y="${model.context.y}" font-size="${model.context.fontSize}" fill="${xmlEscapeOverview(theme.textSecondary)}" text-anchor="end">${tspans}</text>`)
+      }
+      for (const label of model.branchLabels) {
+        parts.push(`<rect x="${label.backgroundX}" y="${label.backgroundY}" width="${label.backgroundWidth}" height="${label.backgroundHeight}" rx="4" fill="${xmlEscapeOverview(theme.background)}"/>`)
+        const tspans = label.lines.map((line, index) => `<tspan x="${label.textX}" dy="${index === 0 ? 0 : label.lineHeight}">${xmlEscapeOverview(line)}</tspan>`).join('')
+        parts.push(`<text x="${label.textX}" y="${label.textY}" font-size="${label.fontSize}" font-weight="500" fill="${xmlEscapeOverview(theme.textSecondary)}" text-anchor="middle">${tspans}</text>`)
+      }
+      for (const node of model.nodes) {
+        const palette = overviewStatusPalette(theme, node.status)
+        const dash = palette.dash === '' ? '' : ` stroke-dasharray="${palette.dash}"`
+        parts.push(`<g data-wf-map-stage="${xmlEscapeOverview(node.stageId)}" data-wf-node-status="${node.status}">`)
+        parts.push(`<rect x="${node.x}" y="${node.y}" width="${node.width}" height="${node.height}" rx="8" fill="${xmlEscapeOverview(palette.fill)}" stroke="${xmlEscapeOverview(palette.stroke)}" stroke-width="1.5"${dash}/>`)
+        if (node.status === 'done') {
+          parts.push(`<path d="M${node.iconX - 5} ${node.iconY} l3 3 l6 -7" fill="none" stroke="${xmlEscapeOverview(palette.ink)}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`)
+        } else if (node.status === 'active') {
+          parts.push(`<circle cx="${node.iconX}" cy="${node.iconY}" r="4" fill="${xmlEscapeOverview(palette.ink)}"/>`)
+        } else {
+          parts.push(`<circle cx="${node.iconX}" cy="${node.iconY}" r="4.5" fill="none" stroke="${xmlEscapeOverview(palette.ink)}" stroke-width="1.5"/>`)
+        }
+        if (node.badge !== null) {
+          const badge = overviewBadgeColors(theme, palette)
+          parts.push(`<rect x="${node.badge.x}" y="${node.badge.y}" width="${node.badge.width}" height="${node.badge.height}" rx="8" fill="${xmlEscapeOverview(badge.fill)}"/>`)
+          parts.push(`<text x="${node.badge.textX}" y="${node.badge.textY}" font-size="10.5" font-weight="600" fill="${xmlEscapeOverview(badge.text)}" text-anchor="middle">${xmlEscapeOverview(node.badge.text)}</text>`)
+        }
+        const textFill = node.status === 'pending' ? theme.textSecondary : theme.text
+        const tspans = node.lines.map((line, index) => `<tspan x="${node.textX}" dy="${index === 0 ? 0 : node.lineHeight}">${xmlEscapeOverview(line)}</tspan>`).join('')
+        parts.push(`<text x="${node.textX}" y="${node.textY}" font-size="${node.fontSize}" font-weight="${node.status === 'pending' ? 500 : 600}" fill="${xmlEscapeOverview(textFill)}">${tspans}</text>`)
+        parts.push('</g>')
+      }
+      const summaryTspans = model.summary.lines.map((line, index) => `<tspan x="${model.summary.x}" dy="${index === 0 ? 0 : model.summary.lineHeight}">${xmlEscapeOverview(line)}</tspan>`).join('')
+      parts.push(`<text x="${model.summary.x}" y="${model.summary.textY}" font-size="${model.summary.fontSize}" fill="${xmlEscapeOverview(theme.textSecondary)}">${summaryTspans}</text>`)
+      parts.push('</svg>')
+      return parts.join('')
+    }
+
+    function sanitizeOverviewFilenamePart(value) {
+      let text = String(value ?? '')
+        .replace(/[\u0000-\u001f\u007f]/g, '')
+        .replace(/[<>:"/\\|?*]/g, '-')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .replace(/^[. ]+|[. ]+$/g, '')
+      const chars = Array.from(text)
+      if (chars.length > 60) {
+        text = chars.slice(0, 60).join('').replace(/^[. ]+|[. ]+$/g, '')
+      }
+      return text === '' ? 'workflow' : text
+    }
+
+    function formatOverviewFilenameTime(date) {
+      const value = date instanceof Date ? date : new Date(date)
+      const valid = Number.isNaN(value.getTime()) ? new Date() : value
+      const pad = number => String(number).padStart(2, '0')
+      return `${valid.getFullYear()}${pad(valid.getMonth() + 1)}${pad(valid.getDate())}-${pad(valid.getHours())}${pad(valid.getMinutes())}`
+    }
+
+    function buildOverviewFilename(project, format, date = new Date()) {
+      const extension = format === 'svg' ? 'svg' : 'png'
+      return `workflow-overview-${sanitizeOverviewFilenamePart(project)}-${formatOverviewFilenameTime(date)}.${extension}`
+    }
+
+    function overviewZoomPercent(zoom) {
+      return `${Math.round(zoom * 100)}%`
+    }
+
+    function adjustOverviewZoom(current, delta) {
+      const base = Number.isFinite(current) ? current : 1
+      const next = Math.round((base + delta) * 100) / 100
+      return Math.min(OVERVIEW_ZOOM_MAX, Math.max(OVERVIEW_ZOOM_MIN, next))
+    }
+
+    function fitOverviewZoom(canvasWidth, availableWidth) {
+      const width = Number(canvasWidth)
+      const available = Number(availableWidth)
+      if (!(width > 0) || !(available > 0)) return 1
+      return Math.min(OVERVIEW_ZOOM_MAX, Math.max(OVERVIEW_ZOOM_MIN, Math.round((available / width) * 100) / 100))
+    }
+
+    function initialOverviewZoom(canvasWidth, availableWidth) {
+      const width = Number(canvasWidth)
+      const available = Number(availableWidth)
+      if (!(width > 0) || !(available > 0)) return 1
+      if (available >= width) return 1
+      const fit = available / width
+      if (fit >= OVERVIEW_READABLE_ZOOM) return Math.min(OVERVIEW_ZOOM_MAX, Math.max(OVERVIEW_ZOOM_MIN, Math.round(fit * 100) / 100))
+      return 1
+    }
+
+    function isOverviewAbortError(error) {
+      return error !== null && error !== undefined && error.name === 'AbortError'
+    }
+
+    function resolveOverviewSaveFilePicker(env = {}) {
+      const win = env.window ?? (typeof window !== 'undefined' ? window : null)
+      if (win !== null && win !== undefined && typeof win.showSaveFilePicker === 'function') {
+        return options => win.showSaveFilePicker(options)
+      }
+      if (typeof env.showSaveFilePicker === 'function') return options => env.showSaveFilePicker(options)
+      return null
+    }
+
+    function overviewSavePickerOptions(filename, format) {
+      const svg = format === 'svg'
+      return {
+        suggestedName: filename,
+        types: [{
+          description: svg ? 'SVG image' : 'PNG image',
+          accept: svg ? { 'image/svg+xml': ['.svg'] } : { 'image/png': ['.png'] },
+        }],
+      }
+    }
+
+    async function writeOverviewBlobToFile(handle, blob) {
+      if (handle === null || handle === undefined || typeof handle.createWritable !== 'function') {
+        throw new Error('Could not open the selected file for writing')
+      }
+      const writable = await handle.createWritable()
+      if (writable === null || writable === undefined || typeof writable.write !== 'function') {
+        throw new Error('Could not write the selected file')
+      }
+      try {
+        await writable.write(blob)
+        if (typeof writable.close !== 'function') throw new Error('Could not finish writing the selected file')
+        await writable.close()
+      } catch (error) {
+        if (typeof writable.abort === 'function') {
+          try { await writable.abort() } catch { /* best-effort cleanup */ }
+        }
+        throw error
+      }
+    }
+
+    function triggerOverviewDownload(blob, filename, env = {}) {
+      const doc = env.document ?? (typeof document !== 'undefined' ? document : null)
+      if (doc === null || typeof doc.createElement !== 'function') {
+        throw new Error('Download is unavailable in this environment')
+      }
+      const link = doc.createElement('a')
+      const urlApi = env.URL ?? (typeof URL !== 'undefined' ? URL : null)
+      if (urlApi === null || typeof urlApi.createObjectURL !== 'function') {
+        throw new Error('Object URLs are unavailable in this environment')
+      }
+      const objectUrl = urlApi.createObjectURL(blob)
+      const removeLink = () => {
+        if (link.parentNode !== null && link.parentNode !== undefined) {
+          try { link.parentNode.removeChild(link) } catch { /* best-effort cleanup */ }
+        }
+      }
+      const revokeObjectUrl = () => {
+        if (typeof urlApi.revokeObjectURL === 'function') {
+          try { urlApi.revokeObjectURL(objectUrl) } catch { /* best-effort cleanup */ }
+        }
+      }
+      let clicked = false
+      try {
+        link.href = objectUrl
+        link.download = filename
+        link.rel = 'noopener'
+        link.style.display = 'none'
+        doc.body?.appendChild?.(link)
+        if (typeof link.click !== 'function') throw new Error('Download is unavailable in this environment')
+        link.click()
+        clicked = true
+      } finally {
+        removeLink()
+        if (!clicked) {
+          revokeObjectUrl()
+        } else {
+          const schedule = typeof env.setTimeout === 'function'
+            ? env.setTimeout
+            : (typeof setTimeout === 'function' ? setTimeout : null)
+          if (schedule !== null) {
+            try {
+              const timer = schedule(revokeObjectUrl, OVERVIEW_DOWNLOAD_CLEANUP_MS)
+              if (timer !== null && timer !== undefined && typeof timer.unref === 'function') timer.unref()
+            } catch { /* keep the object URL alive rather than interrupting the download */ }
+          }
+        }
+      }
+    }
+
+    async function rasterizeOverviewSvgToPng(svg, width, height, env = {}) {
+      const doc = env.document ?? (typeof document !== 'undefined' ? document : null)
+      const BlobCtor = env.Blob ?? (typeof Blob !== 'undefined' ? Blob : null)
+      const ImageCtor = env.Image ?? (typeof Image !== 'undefined' ? Image : null)
+      const urlApi = env.URL ?? (typeof URL !== 'undefined' ? URL : null)
+      if (doc === null || typeof doc.createElement !== 'function') throw new Error('Canvas is unavailable in this environment')
+      if (typeof BlobCtor !== 'function') throw new Error('Blob is unavailable in this environment')
+      if (typeof ImageCtor !== 'function') throw new Error('Image decoding is unavailable in this environment')
+      if (urlApi === null || typeof urlApi.createObjectURL !== 'function') throw new Error('Object URLs are unavailable in this environment')
+      const svgBlob = new BlobCtor([svg], { type: 'image/svg+xml;charset=utf-8' })
+      const objectUrl = urlApi.createObjectURL(svgBlob)
+      try {
+        const image = new ImageCtor()
+        await new Promise((resolve, reject) => {
+          image.onload = () => resolve()
+          image.onerror = () => reject(new Error('Could not decode the overview SVG'))
+          image.src = objectUrl
+        })
+        const canvas = doc.createElement('canvas')
+        canvas.width = width
+        canvas.height = height
+        if (canvas.width !== width || canvas.height !== height) {
+          throw new Error('Canvas dimensions are unsupported in this environment')
+        }
+        const context = typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null
+        if (context === null || context === undefined) throw new Error('2D canvas is unavailable')
+        context.drawImage(image, 0, 0, width, height)
+        if (typeof canvas.toBlob !== 'function') throw new Error('PNG encoding is unavailable')
+        return await new Promise((resolve, reject) => {
+          canvas.toBlob(blob => {
+            if (blob === null || blob === undefined) reject(new Error('Could not encode the PNG'))
+            else resolve(blob)
+          }, 'image/png')
+        })
+      } finally {
+        if (typeof urlApi.revokeObjectURL === 'function') {
+          try { urlApi.revokeObjectURL(objectUrl) } catch { /* best-effort cleanup */ }
+        }
+      }
+    }
+
+    async function exportOverviewFile(options = {}) {
+      const format = options.format === 'svg' ? 'svg' : options.format === 'png' ? 'png' : null
+      if (format === null) throw new Error('Unsupported export format')
+      const filename = buildOverviewFilename(
+        options.project ?? options.state?.project ?? 'workflow', format, options.date ?? new Date(),
+      )
+      const env = options.env ?? {}
+      const BlobCtor = env.Blob ?? (typeof Blob !== 'undefined' ? Blob : null)
+      if (typeof BlobCtor !== 'function') throw new Error('Blob is unavailable in this environment')
+      const customDownload = typeof options.download === 'function'
+      const picker = customDownload ? null : resolveOverviewSaveFilePicker(env)
+      let fileHandle = null
+      if (picker !== null) {
+        let pickerPromise
+        try {
+          // Invoke synchronously while the click activation is still valid, before any async PNG work.
+          pickerPromise = picker(overviewSavePickerOptions(filename, format))
+        } catch (error) {
+          if (isOverviewAbortError(error)) return { format, filename, canceled: true }
+          throw error
+        }
+        try {
+          fileHandle = await pickerPromise
+        } catch (error) {
+          if (isOverviewAbortError(error)) return { format, filename, canceled: true }
+          throw error
+        }
+        if (fileHandle === null || fileHandle === undefined) return { format, filename, canceled: true }
+      }
+      const model = options.model ?? buildOverviewModel({
+        state: options.state, snapshot: options.snapshot, t: options.t,
+        language: options.language, measureText: options.measureText,
+      })
+      if (model === null) throw new Error('No workflow data to export')
+      const theme = options.theme ?? resolveOverviewTheme(options.rootElement, options.themeOptions)
+      if (theme === null || typeof theme !== 'object') throw new Error('Could not resolve export colors')
+      const svg = renderOverviewSvg(model, theme, { title: options.title ?? model.header.title.text })
+      let blob
+      if (format === 'svg') {
+        blob = new BlobCtor([svg], { type: 'image/svg+xml;charset=utf-8' })
+      } else {
+        blob = await rasterizeOverviewSvgToPng(svg, model.canvas.width, model.canvas.height, env)
+      }
+      if (fileHandle !== null) {
+        await writeOverviewBlobToFile(fileHandle, blob)
+      } else if (customDownload) {
+        options.download(blob, filename, format)
+      } else {
+        triggerOverviewDownload(blob, filename, env)
+      }
+      return { format, filename, width: model.canvas.width, height: model.canvas.height, svg }
+    }
+
+    function OverviewStatusIcon({ status, x, y, theme }) {
+      const palette = overviewStatusPalette(theme, status)
+      if (status === 'done') {
+        return h('path', {
+          d: `M${x - 5} ${y} l3 3 l6 -7`, fill: 'none', stroke: palette.ink,
+          strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
+        })
+      }
+      if (status === 'active') {
+        return h('circle', { cx: x, cy: y, r: 4, fill: palette.ink, 'aria-hidden': true })
+      }
+      return h('circle', { cx: x, cy: y, r: 4.5, fill: 'none', stroke: palette.ink, strokeWidth: 1.5, 'aria-hidden': true })
+    }
+
+    function OverviewDiagram({ t, model, theme, selectedId = null, onSelectStage, width, height }) {
+      if (model === null || model === undefined) return null
+      const nodesByGroup = new Map()
+      for (const label of model.branchLabels) {
+        if (!nodesByGroup.has(label.groupId)) nodesByGroup.set(label.groupId, [])
+        nodesByGroup.get(label.groupId).push(label)
+      }
+      const activate = (stageId, event) => {
+        event?.preventDefault?.()
+        event?.stopPropagation?.()
+        onSelectStage?.(stageId)
+      }
+      return h('svg', {
+        className: 'dsh-wft-overview-svg', viewBox: `0 0 ${model.canvas.width} ${model.canvas.height}`,
+        width: width ?? model.canvas.width, height: height ?? model.canvas.height,
+        role: 'group', 'aria-label': t('overview.title'), 'data-wf-map': '',
+        style: { fontFamily: OVERVIEW_FONT_FAMILY },
+      },
+      h('rect', {
+        x: 0, y: 0, width: model.canvas.width, height: model.canvas.height,
+        fill: theme.background, 'data-wf-overview-background': '',
+      }),
+      h('g', { 'aria-hidden': true, 'data-wf-overview-connections': '' },
+        ...model.connections.map(connection => h('path', {
+          key: connection.key, d: connection.d, fill: 'none', stroke: theme.edge,
+          strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round',
+          'data-wf-connection': connection.type,
+        }))),
+      h('text', {
+        x: model.header.title.x, y: model.header.title.y, fontSize: model.header.title.fontSize,
+        fontWeight: model.header.title.fontWeight, fill: theme.text, 'data-wf-overview-title': '',
+      }, model.header.title.text),
+      h('g', { 'data-wf-overview-legend': '' },
+        ...model.header.legend.map(item => h('g', { key: item.status, 'data-wf-legend': item.status },
+          h(OverviewStatusIcon, { status: item.status, x: item.iconX, y: item.iconY, theme }),
+          h('text', {
+            x: item.textX, y: item.y, fontSize: 12, fontWeight: 500,
+            fill: theme.textSecondary, 'data-wf-legend-label': item.status,
+          }, item.label)))),
+      model.context.lines.length > 0
+        ? h('text', {
+          x: model.context.x, y: model.context.y, fontSize: model.context.fontSize,
+          fill: theme.textSecondary, textAnchor: 'end', 'data-wf-overview-context': '',
+        }, ...model.context.lines.map((line, index) => h('tspan', {
+          key: index, x: model.context.x, dy: index === 0 ? 0 : model.context.lineHeight,
+        }, line)))
+        : null,
+      h('g', { 'data-wf-overview-branch-labels': '' },
+        ...model.groups.filter(group => group.type === 'parallel').map(group => h('g', {
+          key: group.id, 'data-wf-map-parallel': group.id,
+        }, ...(nodesByGroup.get(group.id) ?? []).map(label => h('g', {
+          key: label.branchId, 'data-wf-map-branch': label.branchId,
+        },
+        h('rect', {
+          x: label.backgroundX, y: label.backgroundY, width: label.backgroundWidth,
+          height: label.backgroundHeight, rx: 4, fill: theme.background,
+        }),
+        h('text', {
+          x: label.textX, y: label.textY, fontSize: label.fontSize, fontWeight: 500,
+          fill: theme.textSecondary, textAnchor: 'middle',
+        }, ...label.lines.map((line, index) => h('tspan', {
+          key: index, x: label.textX, dy: index === 0 ? 0 : label.lineHeight,
+        }, line)))))))),
+      h('g', { 'data-wf-overview-nodes': '' },
+        ...model.nodes.map(node => {
+          const palette = overviewStatusPalette(theme, node.status)
+          const selected = node.stageId === selectedId
+          return h('g', {
+            key: node.stageId, className: 'dsh-wft-ov-node', role: 'button', tabIndex: 0,
+            'aria-label': node.ariaLabel, 'aria-pressed': selected ? 'true' : 'false',
+            onClick: event => activate(node.stageId, event),
+            onKeyDown: event => {
+              if (event?.key === 'Enter' || event?.key === ' ' || event?.key === 'Space' || event?.key === 'Spacebar') {
+                activate(node.stageId, event)
+              }
+            },
+            'data-wf-map-stage': node.stageId, 'data-wf-node-status': node.status,
+            'data-wf-overview-node': node.stageId,
+          },
+          selected
+            ? h('rect', {
+              className: 'dsh-wft-ov-focus', x: node.x - 3, y: node.y - 3,
+              width: node.width + 6, height: node.height + 6, rx: 11, fill: 'none',
+              stroke: theme.activeInk, strokeWidth: 2, 'data-wf-overview-selected': 'true',
+            })
+            : null,
+          h('rect', {
+            className: 'dsh-wft-ov-card', x: node.x, y: node.y, width: node.width, height: node.height,
+            rx: 8, fill: palette.fill, stroke: palette.stroke, strokeWidth: 1.5,
+            strokeDasharray: palette.dash === '' ? undefined : palette.dash,
+          }),
+          h(OverviewStatusIcon, { status: node.status, x: node.iconX, y: node.iconY, theme }),
+          node.badge !== null
+            ? (() => {
+              const badge = overviewBadgeColors(theme, palette)
+              return h('g', { 'aria-hidden': true },
+                h('rect', {
+                  x: node.badge.x, y: node.badge.y, width: node.badge.width, height: node.badge.height,
+                  rx: 8, fill: badge.fill,
+                }),
+                h('text', {
+                  x: node.badge.textX, y: node.badge.textY, fontSize: 10.5, fontWeight: 600,
+                  fill: badge.text, textAnchor: 'middle',
+                }, node.badge.text))
+            })()
+            : null,
+          h('text', {
+            x: node.textX, y: node.textY, fontSize: node.fontSize,
+            fontWeight: node.status === 'pending' ? 500 : 600,
+            fill: node.status === 'pending' ? theme.textSecondary : theme.text,
+          }, ...node.lines.map((line, index) => h('tspan', {
+            key: index, x: node.textX, dy: index === 0 ? 0 : node.lineHeight,
+          }, line))))
+        })),
+      h('text', {
+        x: model.summary.x, y: model.summary.textY, fontSize: model.summary.fontSize,
+        fill: theme.textSecondary, 'data-wf-overview-summary': '',
+      }, ...model.summary.lines.map((line, index) => h('tspan', {
+        key: index, x: model.summary.x, dy: index === 0 ? 0 : model.summary.lineHeight,
+      }, line))))
+    }
+
+    function OverviewMap({ t, state, snapshot = null, language = 'zh', selectedId = null, onSelectStage, measureText = null }) {
+      const model = buildOverviewModel({ state, snapshot, t, language, measureText })
+      if (model === null) return null
+      return h(OverviewDiagram, {
+        t, model, theme: overviewCssTheme(), selectedId, onSelectStage,
+      })
+    }
+
+    function OverviewPreviewMap({ t, state, selectedId = null, onSelectStage }) {
+      if (state === null || state === undefined || !Array.isArray(state.stages)) return null
       const stageById = new Map(state.stages.map(stage => [stage.id, stage]))
       const blocks = state.version === 2 && Array.isArray(state.blocks)
         ? state.blocks
@@ -2180,7 +4115,8 @@ window.__ModuleLoader__.load({
         className: `dsh-wft-map-node is-${stage.status}${stage.id === selectedId ? ' is-selected' : ''}`,
         onClick: () => onSelectStage?.(stage.id),
         title: t('overview.locate'), 'aria-label': `${t('overview.locate')} ${stage.title}`,
-        'aria-pressed': stage.id === selectedId ? 'true' : 'false', 'data-wf-map-stage': stage.id,
+        'aria-pressed': stage.id === selectedId ? 'true' : 'false',
+        'data-wf-map-stage': stage.id, 'data-wf-node-status': stage.status,
       }, stage.title)
       const elements = []
       blocks.forEach((block, blockIndex) => {
@@ -2219,8 +4155,218 @@ window.__ModuleLoader__.load({
         }))))
       })
       return h('div', {
-        className: 'dsh-wft-map', 'data-wf-map': '', role: 'group', 'aria-label': t('overview.title'),
+        className: 'dsh-wft-map', 'data-wf-map': '', 'data-wf-overview-preview': '',
+        role: 'group', 'aria-label': t('overview.title'),
       }, elements)
+    }
+
+    function OverviewOverlay({
+      t, state, snapshot = null, language = 'zh', selectedId = null,
+      onSelectStage, onClose, closeButtonRef, panelRef, exportDate = null,
+    }) {
+      const [zoom, setZoom] = useState(1)
+      const [exportFormat, setExportFormat] = useState('png')
+      const [exporting, setExporting] = useState(false)
+      const [exportError, setExportError] = useState('')
+      const [fontEpoch, setFontEpoch] = useState(0)
+      const dialogRef = useRef(null)
+      const scrollRef = useRef(null)
+      const localCloseRef = useRef(null)
+      const localPanelRef = useRef(null)
+      const model = buildOverviewModel({ state, snapshot, t, language })
+      const resolvedCloseRef = closeButtonRef ?? localCloseRef
+      const resolvedPanelRef = panelRef ?? localPanelRef
+
+      useEffect(() => {
+        const dialog = dialogRef.current
+        let openedModal = false
+        if (dialog !== null && dialog !== undefined) {
+          if (typeof dialog.showModal === 'function') {
+            try {
+              if (dialog.open !== true) dialog.showModal()
+              openedModal = true
+            } catch {
+              dialog.setAttribute?.('open', '')
+              dialog.setAttribute?.('data-wf-overview-fallback', 'true')
+            }
+          } else {
+            dialog.setAttribute?.('open', '')
+            dialog.setAttribute?.('data-wf-overview-fallback', 'true')
+          }
+        }
+        const target = resolvedCloseRef.current
+        if (target !== null && target !== undefined && typeof target.focus === 'function') target.focus()
+        return () => {
+          if (openedModal && dialog !== null && dialog !== undefined
+            && dialog.open === true && typeof dialog.close === 'function') {
+            try { dialog.close() } catch { /* best-effort cleanup */ }
+          }
+        }
+      }, [])
+
+      useEffect(() => {
+        const container = scrollRef.current
+        if (container === null || container === undefined || model === null) return
+        const available = typeof container.clientWidth === 'number' ? container.clientWidth : 0
+        if (available > 0) setZoom(initialOverviewZoom(model.canvas.width, Math.max(0, available - 20)))
+      }, [model === null ? 0 : model.canvas.width])
+
+      useEffect(() => {
+        if (typeof document === 'undefined' || document.fonts === undefined) return undefined
+        let cancelled = false
+        const ready = document.fonts.ready
+        if (ready !== null && ready !== undefined && typeof ready.then === 'function') {
+          ready.then(() => { if (!cancelled) setFontEpoch(value => value + 1) }).catch(() => {})
+        }
+        return () => { cancelled = true }
+      }, [])
+
+      if (model === null) return null
+
+      const focusableSelector = 'button:not([disabled]), select:not([disabled]), input:not([disabled]), a[href], [tabindex="0"]'
+      const onPanelKeyDown = (event) => {
+        if (event?.key === 'Escape') {
+          event.preventDefault?.()
+          event.stopPropagation?.()
+          onClose?.()
+          return
+        }
+        if (event?.key !== 'Tab') return
+        const panel = resolvedPanelRef.current
+        if (panel === null || panel === undefined || typeof panel.querySelectorAll !== 'function') return
+        const focusables = Array.from(panel.querySelectorAll(focusableSelector))
+        if (focusables.length === 0) {
+          event.preventDefault?.()
+          return
+        }
+        const first = focusables[0]
+        const last = focusables[focusables.length - 1]
+        const active = typeof document !== 'undefined' ? document.activeElement : null
+        if (event.shiftKey === true) {
+          if (active === first || active === panel || !focusables.includes(active)) {
+            event.preventDefault?.()
+            last.focus?.()
+          }
+        } else if (active === last || !focusables.includes(active)) {
+          event.preventDefault?.()
+          first.focus?.()
+        }
+      }
+
+      const onExport = async () => {
+        if (exporting) return
+        setExporting(true)
+        setExportError('')
+        try {
+          await exportOverviewFile({
+            format: exportFormat, state, snapshot, t, language,
+            rootElement: resolvedPanelRef.current,
+            project: state?.project, date: exportDate ?? new Date(),
+          })
+        } catch (error) {
+          if (!isOverviewAbortError(error)) {
+            setExportError(`${t('overview.exportFailed')}${error instanceof Error ? error.message : String(error)}`)
+          }
+        } finally {
+          setExporting(false)
+        }
+      }
+
+      const zoomValue = adjustOverviewZoom(zoom, 0)
+      const fitZoom = () => {
+        const container = scrollRef.current
+        const available = container !== null && container !== undefined && typeof container.clientWidth === 'number'
+          ? Math.max(0, container.clientWidth - 20)
+          : 0
+        setZoom(fitOverviewZoom(model.canvas.width, available))
+      }
+      return h('dialog', {
+        ref: dialogRef, id: 'dsh-wft-overview-dialog', className: 'dsh-wft-overview-dialog',
+        role: 'dialog', 'aria-modal': 'true', 'aria-label': t('overview.title'),
+        'data-wf-overview-dialog': '', 'data-font-epoch': String(fontEpoch),
+        onCancel: event => { event.preventDefault?.(); onClose?.() },
+      },
+      h('div', {
+        className: 'dsh-wft-overview-mask', 'data-wf-overview-mask': '',
+        onClick: event => { if (event?.target === event?.currentTarget) onClose?.() },
+      }),
+      h('div', {
+        ref: resolvedPanelRef, className: 'dsh-wft-overview-panel', tabIndex: -1,
+        onKeyDown: onPanelKeyDown, 'data-wf-overview-panel': '',
+      },
+      h('div', { className: 'dsh-wft-overview-toolbar', 'data-wf-overview-toolbar': '' },
+        exportError !== '' ? h('span', { className: 'dsh-wft-overview-export-error', role: 'alert', 'data-wf-overview-export-error': '' }, exportError) : null,
+        h('div', { className: 'dsh-wft-overview-toolbar-group', 'data-wf-overview-zoom-controls': '' },
+          h('button', {
+            type: 'button', className: 'dsh-wft-overview-toolbar-btn', onClick: () => setZoom(previous => adjustOverviewZoom(previous, -OVERVIEW_ZOOM_STEP)),
+            disabled: zoomValue <= OVERVIEW_ZOOM_MIN, 'aria-label': t('overview.zoomOut'), title: t('overview.zoomOut'),
+            'data-wf-overview-zoom-out': '',
+          }, '−'),
+          h('span', { className: 'dsh-wft-overview-zoom-value', 'data-wf-overview-zoom-value': '' }, overviewZoomPercent(zoomValue)),
+          h('button', {
+            type: 'button', className: 'dsh-wft-overview-toolbar-btn', onClick: () => setZoom(previous => adjustOverviewZoom(previous, OVERVIEW_ZOOM_STEP)),
+            disabled: zoomValue >= OVERVIEW_ZOOM_MAX, 'aria-label': t('overview.zoomIn'), title: t('overview.zoomIn'),
+            'data-wf-overview-zoom-in': '',
+          }, '+'),
+          h('button', {
+            type: 'button', className: 'dsh-wft-overview-toolbar-btn', onClick: fitZoom,
+            'data-wf-overview-zoom-fit': '',
+          }, t('overview.zoomFit')),
+          h('button', {
+            type: 'button', className: 'dsh-wft-overview-toolbar-btn', onClick: () => setZoom(1),
+            'data-wf-overview-zoom-reset': '',
+          }, t('overview.zoomReset'))),
+        h('div', { className: 'dsh-wft-overview-toolbar-group', 'data-wf-overview-export-controls': '' },
+          h('select', {
+            className: 'dsh-wft-overview-export-select', value: exportFormat,
+            'aria-label': t('overview.exportFormat'), title: t('overview.exportFormat'),
+            disabled: exporting, onChange: event => setExportFormat(event.target.value === 'svg' ? 'svg' : 'png'),
+            'data-wf-overview-export-format': '',
+          },
+          h('option', { value: 'png' }, t('overview.exportPng')),
+          h('option', { value: 'svg' }, t('overview.exportSvg'))),
+          h('button', {
+            type: 'button', className: 'dsh-wft-overview-toolbar-btn dsh-wft-overview-toolbar-btn-primary',
+            onClick: () => { void onExport() }, disabled: exporting,
+            'data-wf-overview-export': '', 'data-wf-overview-export-state': exporting ? 'busy' : 'idle',
+          }, t(exporting ? 'overview.exporting' : 'overview.export'))),
+        h('button', {
+          type: 'button', ref: resolvedCloseRef, className: 'dsh-wft-overview-toolbar-btn',
+          onClick: onClose, 'aria-label': t('overview.close'), title: t('overview.close'),
+          'data-wf-overview-close': '',
+        }, '×')),
+      h('div', {
+        ref: scrollRef, className: 'dsh-wft-overview-scroll', 'data-wf-overview-scroll': '',
+      },
+      h(OverviewDiagram, {
+        t, model, theme: overviewCssTheme(), selectedId, onSelectStage,
+        width: Math.round(model.canvas.width * zoomValue),
+        height: Math.round(model.canvas.height * zoomValue),
+      }))))
+    }
+
+    function promptTemplateSourceText(t, meta) {
+      const rawKind = meta && typeof meta === 'object' ? meta.kind : undefined
+      const kind = rawKind === 'workflow' || rawKind === 'project' || rawKind === 'config' || rawKind === 'builtin'
+        ? rawKind
+        : 'unknown'
+      if (kind === 'unknown') return `${t('promptTemplate.source')}${t('promptTemplate.kind.unknown')}`
+      let text = `${t('promptTemplate.source')}${t(`promptTemplate.kind.${kind}`)}`
+      if (kind !== 'builtin' && typeof meta?.path === 'string' && meta.path !== '') {
+        text += ` ${meta.path}`
+      }
+      const reason = typeof meta?.fallbackReason === 'string' ? meta.fallbackReason : ''
+      if (kind === 'builtin' && reason !== '') {
+        const reasonKey = `promptTemplate.reason.${reason}`
+        const translated = t(reasonKey)
+        const reasonText = translated === reasonKey ? reason : translated
+        text += `${t('promptTemplate.fallback')}${reasonText}`
+        if (typeof meta?.attemptedPath === 'string' && meta.attemptedPath !== '') {
+          text += `${t('promptTemplate.fallbackUnused')}${meta.attemptedPath}`
+        }
+        text += t('promptTemplate.fallbackEnd')
+      }
+      return text
     }
 
     function PromptPanel({
@@ -2241,6 +4387,19 @@ window.__ModuleLoader__.load({
             h('p', null, t(allDone ? 'summary.allDoneBody' : 'summary.noActiveBody')))))
       }
       const mode = promptMode === 'short' ? 'short' : 'full'
+      const templateMeta = snapshot?.promptTemplates?.[mode]
+      const templateKind = templateMeta?.kind === 'workflow' || templateMeta?.kind === 'project' || templateMeta?.kind === 'config'
+        ? templateMeta.kind
+        : templateMeta?.kind === 'builtin'
+          ? 'builtin'
+          : 'unknown'
+      const templatePath = templateKind !== 'unknown' && typeof templateMeta?.path === 'string'
+        ? templateMeta.path
+        : ''
+      const templateFallback = templateKind === 'builtin' && typeof templateMeta?.fallbackReason === 'string'
+        ? templateMeta.fallbackReason
+        : ''
+      const templateSource = promptTemplateSourceText(t, templateMeta)
       const missing = Array.isArray(active.missingFields) ? active.missingFields : []
       const kicker = state.version === 2 && active.blockType === 'parallel'
         ? `${t('summary.parallelBranch')} · ${active.branchTitle} · ${active.branchStageIndex + 1} / ${active.branchStageCount}`
@@ -2277,8 +4436,16 @@ window.__ModuleLoader__.load({
       h('div', { className: 'dsh-wft-preview-head' },
         h('span', { className: 'dsh-wft-preview-title' }, t(mode === 'short' ? 'summary.shortPreview' : 'summary.preview')),
         h('span', { className: 'dsh-wft-preview-meta' }, t(mode === 'short' ? 'summary.promptShortMeta' : 'summary.previewMeta'))),
+      h('div', {
+        className: 'dsh-wft-prompt-template',
+        'data-wf-prompt-template-source': '',
+        'data-wf-prompt-template-kind': templateKind,
+        'data-wf-prompt-template-path': templatePath,
+        'data-wf-prompt-template-fallback': templateFallback,
+      }, templateSource),
       h('pre', {
         className: 'dsh-wft-prompt dsh-wft-prompt-fill', tabIndex: 0, 'data-wf-prompt': '',
+        'data-wf-search-text': '',
         'aria-label': t(mode === 'short' ? 'summary.shortPreview' : 'summary.preview'), 'aria-readonly': true,
       }, prompt),
       h('span', { className: 'dsh-wft-sr-only', role: 'status', 'aria-live': 'polite' }, copied ? t('action.copied') : ''))
@@ -2330,7 +4497,7 @@ window.__ModuleLoader__.load({
             block.status === 'done' ? h(CheckIcon, { size: 14 }) : String(block.index + 1)),
           h('div', { className: 'dsh-wft-step-body' },
             h('div', { className: 'dsh-wft-parallel-head' },
-              h('span', { className: 'dsh-wft-parallel-title' }, block.title),
+              h('span', { className: 'dsh-wft-parallel-title', 'data-wf-search-text': '' }, block.title),
               h(Badge, { t, status: block.status })),
             h('div', { className: 'dsh-wft-parallel-meta' },
               `${t('steps.parallelGroup')} · ${block.counts.done} / ${block.counts.total}`),
@@ -2341,7 +4508,7 @@ window.__ModuleLoader__.load({
               'data-wf-branch': branch.id, 'data-wf-branch-status': branch.status,
             },
             h('div', { className: 'dsh-wft-branch-head' },
-              h('span', { className: 'dsh-wft-branch-title' }, branch.title),
+              h('span', { className: 'dsh-wft-branch-title', 'data-wf-search-text': '' }, branch.title),
               h('span', { className: 'dsh-wft-branch-meta' }, `${branch.counts.done} / ${branch.counts.total}`),
               h(Badge, { t, status: branch.status })),
             h('ol', { className: 'dsh-wft-steps dsh-wft-branch-stages' },
@@ -2372,7 +4539,9 @@ window.__ModuleLoader__.load({
       return h('section', { className: 'dsh-wft-notes', 'aria-label': t('notes.title') },
         h('h3', { className: 'dsh-wft-section-title' }, t('notes.title')),
         notes.length > 0
-          ? h('ul', null, notes.map((note, index) => h('li', { key: `${index}:${note}` }, note)))
+          ? h('ul', null, notes.map((note, index) => h('li', {
+            key: `${index}:${note}`, 'data-wf-search-text': '',
+          }, note)))
           : h('p', { className: 'dsh-wft-muted' }, t('notes.empty')))
     }
 
@@ -2407,9 +4576,20 @@ window.__ModuleLoader__.load({
       const [historyLimit, setHistoryLimit] = useState(10)
       const [selectedHistoryId, setSelectedHistoryId] = useState(null)
       const [historyBusy, setHistoryBusy] = useState(false)
-      const [overviewOpen, setOverviewOpen] = useState(false)
+      const [overviewMode, setOverviewMode] = useState('closed')
+      const [searchOpen, setSearchOpen] = useState(false)
+      const [searchComposing, setSearchComposing] = useState(false)
+      const [searchState, setSearchState] = useState(() => createSearchState())
+      const [searchHighlightSet] = useState(() => createSearchHighlightSet())
+      const searchButtonRef = useRef(null)
+      const searchInputRef = useRef(null)
+      const searchMatchesRef = useRef({ view: null, query: '', kind: null, items: [], text: null })
+      const searchComposingRef = useRef(false)
+      const focusSearchOnOpenRef = useRef(false)
       const requestId = useRef(0)
       const rootRef = useRef(null)
+      const overviewButtonRef = useRef(null)
+      const overviewSkipFocusRestoreRef = useRef(false)
       const viewScrollRef = useRef({ flow: 0, prompt: 0, source: 0 })
       const sourceRequestId = useRef(0)
       const sourceDirtyRef = useRef(false)
@@ -2420,6 +4600,14 @@ window.__ModuleLoader__.load({
       const busyRef = useRef(true)
       const sessionRef = useRef(sessionId)
       const sourceOpen = view === 'source'
+      const overviewPreviewOpen = overviewMode === 'preview'
+      const overviewExpandedOpen = overviewMode === 'expanded'
+      const focusOverviewButton = useCallback(() => {
+        const button = overviewButtonRef.current
+        if (button !== null && button !== undefined && typeof button.focus === 'function') {
+          button.focus()
+        }
+      }, [])
 
       const callRpc = useCallback(async (method, args, signal) => {
         const result = await connection.rpc.call('/api', `${RPC_PREFIX}${method}`, { args }, signal)
@@ -2554,7 +4742,15 @@ window.__ModuleLoader__.load({
         setHistoryLimit(10)
         setSelectedHistoryId(null)
         setHistoryBusy(false)
-        setOverviewOpen(false)
+        setOverviewMode('closed')
+        overviewSkipFocusRestoreRef.current = false
+        setSearchOpen(false)
+        setSearchComposing(false)
+        setSearchState(createSearchState())
+        searchComposingRef.current = false
+        focusSearchOnOpenRef.current = false
+        clearSearchHighlights(searchHighlightSet)
+        searchMatchesRef.current = { view: null, query: '', kind: null, items: [], text: null }
         viewScrollRef.current = { flow: 0, prompt: 0, source: 0 }
         if (rootRef.current !== null && rootRef.current !== undefined) rootRef.current.scrollTop = 0
         sourceDirtyRef.current = false
@@ -2626,17 +4822,51 @@ window.__ModuleLoader__.load({
         }
       }, [view])
 
+      // Lock the underlying workflow scroll while the expanded overview overlay
+      // is open and restore both the scroll offset and focus when it closes.
       useEffect(() => {
-        if (!overviewOpen || typeof document === 'undefined') return undefined
+        if (!overviewExpandedOpen) return undefined
+        const root = rootRef.current
+        const doc = typeof document !== 'undefined' ? document : null
+        const scrollTop = root !== null && root !== undefined && typeof root.scrollTop === 'number'
+          ? root.scrollTop
+          : 0
+        const previousRootOverflow = root?.style?.overflow ?? ''
+        const previousBodyOverflow = doc?.body?.style?.overflow ?? ''
+        if (root?.style !== undefined) root.style.overflow = 'hidden'
+        if (doc?.body?.style !== undefined) doc.body.style.overflow = 'hidden'
+        return () => {
+          if (root?.style !== undefined) root.style.overflow = previousRootOverflow
+          if (doc?.body?.style !== undefined) doc.body.style.overflow = previousBodyOverflow
+          if (root !== null && root !== undefined && typeof root.scrollTop === 'number') {
+            root.scrollTop = scrollTop
+          }
+          const shouldRestoreFocus = overviewSkipFocusRestoreRef.current !== true
+          overviewSkipFocusRestoreRef.current = false
+          if (!shouldRestoreFocus) return
+          const button = overviewButtonRef.current
+          if (button !== null && button !== undefined && typeof button.focus === 'function') {
+            button.focus()
+          }
+        }
+      }, [overviewExpandedOpen])
+
+      useEffect(() => {
+        if (!overviewPreviewOpen || typeof document === 'undefined') return undefined
         const onPointerDown = (event) => {
           const target = event?.target
           if (target !== null && target !== undefined && typeof target.closest === 'function'
             && (target.closest('[data-wf-overview-toggle]') !== null
               || target.closest('[data-wf-overview-popover]') !== null)) return
-          setOverviewOpen(false)
+          setOverviewMode(previous => previous === 'preview' ? 'closed' : previous)
         }
         const onKeyDown = (event) => {
-          if (event.key === 'Escape') setOverviewOpen(false)
+          if (event?.key !== 'Escape' || event?.defaultPrevented === true) return
+          const target = event?.target
+          if (target !== null && target !== undefined && typeof target.closest === 'function'
+            && target.closest('[data-wf-search-input]') !== null) return
+          setOverviewMode(previous => previous === 'preview' ? 'closed' : previous)
+          focusOverviewButton()
         }
         document.addEventListener('pointerdown', onPointerDown)
         document.addEventListener('keydown', onKeyDown)
@@ -2644,13 +4874,13 @@ window.__ModuleLoader__.load({
           document.removeEventListener('pointerdown', onPointerDown)
           document.removeEventListener('keydown', onKeyDown)
         }
-      }, [overviewOpen])
+      }, [focusOverviewButton, overviewPreviewOpen])
 
       useEffect(() => {
-        if (overviewOpen && (snapshot?.state === null || snapshot?.state === undefined)) {
-          setOverviewOpen(false)
+        if (overviewMode !== 'closed' && (snapshot?.state === null || snapshot?.state === undefined)) {
+          setOverviewMode('closed')
         }
-      }, [overviewOpen, snapshot?.state])
+      }, [overviewMode, snapshot?.state])
 
       useEffect(() => {
         setEditingChecklists(previous => pruneEditingChecklists(previous, snapshot))
@@ -2683,10 +4913,15 @@ window.__ModuleLoader__.load({
           sourceRequestId.current += 1
           setSourceLoading(false)
         }
-        setOverviewOpen(false)
+        setSearchState(previous => updateSearchViewState(previous, view, { alignOnSearch: false }))
+        searchComposingRef.current = false
+        setSearchComposing(false)
+        clearSearchHighlights(searchHighlightSet)
+        searchMatchesRef.current = { view: null, query: '', kind: null, items: [], text: null }
+        setOverviewMode('closed')
         setView(nextView)
         setMessage(null)
-      }, [view])
+      }, [searchHighlightSet, view])
 
       const onSourceChange = useCallback((value) => {
         const next = applySourceTextStyle(value, sourceStyleRef.current)
@@ -2781,6 +5016,191 @@ window.__ModuleLoader__.load({
       const canAdvance = snapshot?.status === 'ready' && !busy && !refreshing
       const sourceViewSnapshot = sourceSnapshot ?? snapshot
       const selectedHistory = flowHistory.find(entry => entry.id === selectedHistoryId) ?? flowHistory[0]
+      const searchViewState = searchState[view]
+      const searchQuery = searchViewState.query
+      const searchHighlightsAvailable = searchHighlightsSupported()
+      const shouldShowSearchPreview = searchPreviewRequired(view, searchHighlightsAvailable)
+      const searchNote = view === 'source'
+        ? t('search.sourceNote')
+        : (searchHighlightsAvailable ? '' : t('search.fallbackNote'))
+
+      const focusSearchInput = useCallback(() => {
+        const input = searchInputRef.current
+        if (input !== null && input !== undefined && typeof input.focus === 'function') input.focus()
+      }, [])
+
+      const onSearchQueryChange = useCallback((rawValue) => {
+        const query = sanitizeSearchQuery(rawValue)
+        setSearchState(previous => {
+          const current = previous[view]
+          if (current.query === query) return previous
+          if (!hasActiveSearchQuery(query)) {
+            return updateSearchViewState(previous, view, {
+              query, resolvedQuery: '', active: -1, count: 0, pending: false,
+              preview: null, alignOnSearch: false,
+            })
+          }
+          return updateSearchViewState(previous, view, {
+            query, resolvedQuery: '', pending: true, preview: null, alignOnSearch: true,
+          })
+        })
+      }, [view])
+
+      const onSearchInputChange = useCallback((value) => {
+        onSearchQueryChange(value)
+      }, [onSearchQueryChange])
+
+      const onSearchCompositionStart = useCallback(() => {
+        searchComposingRef.current = true
+        setSearchComposing(true)
+      }, [])
+
+      const onSearchCompositionEnd = useCallback((value) => {
+        searchComposingRef.current = false
+        setSearchComposing(false)
+        onSearchQueryChange(value)
+      }, [onSearchQueryChange])
+
+      const onSearchClear = useCallback(() => {
+        setSearchState(previous => updateSearchViewState(previous, view, {
+          query: '', resolvedQuery: '', active: -1, count: 0, pending: false,
+          preview: null, alignOnSearch: false,
+        }))
+        searchComposingRef.current = false
+        setSearchComposing(false)
+        clearSearchHighlights(searchHighlightSet)
+        searchMatchesRef.current = { view: null, query: '', kind: null, items: [], text: null }
+        focusSearchInput()
+      }, [focusSearchInput, searchHighlightSet, view])
+
+      const onSearchClose = useCallback(() => {
+        setSearchOpen(false)
+        setSearchState(previous => updateSearchViewState(previous, view, createSearchViewState()))
+        searchComposingRef.current = false
+        setSearchComposing(false)
+        clearSearchHighlights(searchHighlightSet)
+        searchMatchesRef.current = { view: null, query: '', kind: null, items: [], text: null }
+        const button = searchButtonRef.current
+        if (button !== null && button !== undefined && typeof button.focus === 'function') button.focus()
+      }, [searchHighlightSet, view])
+
+      const onToggleSearch = useCallback(() => {
+        if (searchOpen) {
+          onSearchClose()
+          return
+        }
+        focusSearchOnOpenRef.current = true
+        setSearchOpen(true)
+      }, [onSearchClose, searchOpen])
+
+      const onSearchNavigate = useCallback((delta) => {
+        if (!searchOpen || searchComposingRef.current) return
+        const current = searchState[view]
+        const matches = searchMatchesRef.current
+        if (matches.view !== view || matches.query !== current.query) return
+        if (current.pending === true || current.count <= 0 || matches.items.length === 0) return
+        if (view === 'source' && matches.text !== sourceDraft) return
+        const next = stepSearchIndex(current.active, matches.items.length, delta)
+        if (next < 0) return
+        const item = matches.items[next]
+        const preview = searchPreviewForMatch(view, item, matches.text)
+        setSearchState(previous => updateSearchViewState(previous, view, {
+          active: next, preview, alignOnSearch: false,
+        }))
+        applySearchHighlights(searchHighlightSet, view, matches.items, next)
+        scrollSearchMatchIntoView(rootRef.current, view, item, matches.text)
+      }, [searchHighlightSet, searchOpen, searchState, sourceDraft, view])
+
+      useEffect(() => {
+        if (!searchOpen || focusSearchOnOpenRef.current !== true) return
+        focusSearchOnOpenRef.current = false
+        focusSearchInput()
+      }, [focusSearchInput, searchOpen])
+
+      useEffect(() => {
+        if (typeof document === 'undefined') return undefined
+        const onKeyDown = event => {
+          if (event.defaultPrevented || event.altKey || event.shiftKey || event.isComposing || event.keyCode === 229) return
+          if (event.ctrlKey !== true && event.metaKey !== true) return
+          if (typeof event.key !== 'string' || event.key.toLowerCase() !== 'f') return
+          if (searchComposingRef.current) return
+          if (overviewExpandedOpen) return
+          const root = rootRef.current
+          const active = document.activeElement
+          if (root === null || root === undefined || typeof root.contains !== 'function'
+            || active === null || active === undefined || root.contains(active) !== true) return
+          event.preventDefault()
+          if (searchOpen) {
+            focusSearchInput()
+          } else {
+            focusSearchOnOpenRef.current = true
+            setSearchOpen(true)
+          }
+        }
+        document.addEventListener('keydown', onKeyDown, true)
+        return () => document.removeEventListener('keydown', onKeyDown, true)
+      }, [focusSearchInput, overviewExpandedOpen, searchOpen])
+
+      useEffect(() => {
+        const current = searchState[view]
+        const query = current.query
+        if (!searchOpen) {
+          clearSearchHighlights(searchHighlightSet)
+          searchMatchesRef.current = { view: null, query: '', kind: null, items: [], text: null }
+          return undefined
+        }
+        if (searchComposing || searchComposingRef.current) {
+          clearSearchHighlights(searchHighlightSet)
+          searchMatchesRef.current = { view: null, query: '', kind: null, items: [], text: null }
+          return undefined
+        }
+        if (!hasActiveSearchQuery(query)) {
+          clearSearchHighlights(searchHighlightSet)
+          searchMatchesRef.current = { view: null, query: '', kind: null, items: [], text: null }
+          if (current.pending || current.count !== 0 || current.active !== -1
+            || current.preview !== null || current.resolvedQuery !== '') {
+            setSearchState(previous => updateSearchViewState(previous, view, {
+              resolvedQuery: '', active: -1, count: 0, pending: false, preview: null, alignOnSearch: false,
+            }))
+          }
+          return undefined
+        }
+        clearSearchHighlights(searchHighlightSet)
+        if (current.pending !== true) {
+          setSearchState(previous => updateSearchViewState(previous, view, { pending: true }))
+        }
+        let cancelled = false
+        const timer = setTimeout(() => {
+          if (cancelled) return
+          const items = view === 'source'
+            ? findSearchMatches(sourceDraft, query)
+            : scanSearchDom(rootRef.current, query)
+          if (cancelled) return
+          const result = reconcileSearchResult(current, query, items.length)
+          const item = result.active >= 0 ? items[result.active] : null
+          const preview = item === null ? null : searchPreviewForMatch(view, item, sourceDraft)
+          searchMatchesRef.current = {
+            view, query, kind: view, items, text: view === 'source' ? sourceDraft : null,
+          }
+          applySearchHighlights(searchHighlightSet, view, items, result.active)
+          setSearchState(previous => updateSearchViewState(previous, view, {
+            resolvedQuery: query, count: items.length, active: result.active,
+            pending: false, preview, alignOnSearch: false,
+          }))
+          if (result.align && item !== null) {
+            scrollSearchMatchIntoView(rootRef.current, view, item, sourceDraft)
+          }
+        }, SEARCH_DEBOUNCE_MS)
+        return () => {
+          cancelled = true
+          clearTimeout(timer)
+          clearSearchHighlights(searchHighlightSet)
+          searchMatchesRef.current = { view: null, query: '', kind: null, items: [], text: null }
+        }
+      }, [
+        searchOpen, searchComposing, view, searchQuery, snapshot, sourceDraft, expandedStages,
+        editingChecklists, promptMode, selectedActiveId, selectedPrompt, searchHighlightSet,
+      ])
 
       const onSelectBranch = useCallback((stageId) => {
         setSelectedStageId(stageId)
@@ -2789,10 +5209,11 @@ window.__ModuleLoader__.load({
       }, [])
 
       const onLocateStage = useCallback((stageId) => {
+        if (overviewExpandedOpen) overviewSkipFocusRestoreRef.current = true
         setSelectedStageId(stageId)
         setCopied(false)
         setMessage(null)
-        setOverviewOpen(false)
+        setOverviewMode('closed')
         const root = rootRef.current
         if (root === null || root === undefined || typeof root.querySelector !== 'function') return
         const scroll = () => {
@@ -2803,12 +5224,27 @@ window.__ModuleLoader__.load({
         }
         if (typeof requestAnimationFrame === 'function') requestAnimationFrame(scroll)
         else scroll()
-      }, [])
+      }, [overviewExpandedOpen])
 
       const onToggleOverview = useCallback(() => {
         if (snapshot?.state === null || snapshot?.state === undefined) return
-        setOverviewOpen(previous => !previous)
+        if (overviewPreviewOpen) {
+          setOverviewMode('closed')
+          focusOverviewButton()
+          return
+        }
+        if (overviewExpandedOpen) return
+        setOverviewMode('preview')
+      }, [focusOverviewButton, overviewExpandedOpen, overviewPreviewOpen, snapshot?.state])
+
+      const onExpandOverview = useCallback(() => {
+        if (snapshot?.state === null || snapshot?.state === undefined) return
+        setOverviewMode(previous => previous === 'preview' ? 'expanded' : previous)
       }, [snapshot?.state])
+
+      const onCloseOverview = useCallback(() => {
+        setOverviewMode('closed')
+      }, [])
 
       const onPromptModeChange = useCallback((mode) => {
         if (mode !== 'full' && mode !== 'short') return
@@ -3138,11 +5574,27 @@ window.__ModuleLoader__.load({
         }
       }
 
-      const overviewContent = snapshot?.state !== null && snapshot?.state !== undefined
-        ? h(OverviewMap, {
+      const overviewPreviewContent = snapshot?.state !== null && snapshot?.state !== undefined
+        ? h(OverviewPreviewMap, {
           t, state: snapshot.state, selectedId: selectedActiveId, onSelectStage: onLocateStage,
         })
         : null
+      const overview = view === 'flow' && overviewExpandedOpen
+        && snapshot?.state !== null && snapshot?.state !== undefined && snapshot !== null
+        ? h(OverviewOverlay, {
+          key: 'overview', t, state: snapshot.state, snapshot,
+          language: resolveOverviewLanguage(t), selectedId: selectedActiveId,
+          onSelectStage: onLocateStage, onClose: onCloseOverview,
+        })
+        : null
+      const searchBar = h(SearchBar, {
+        t, view, query: searchQuery, activeIndex: searchViewState.active, count: searchViewState.count,
+        busy: searchViewState.pending === true, preview: searchViewState.preview,
+        showPreview: shouldShowSearchPreview, note: searchNote, inputRef: searchInputRef,
+        onChange: onSearchInputChange, onCompositionStart: onSearchCompositionStart,
+        onCompositionEnd: onSearchCompositionEnd, onNavigate: onSearchNavigate,
+        onClear: onSearchClear, onClose: onSearchClose,
+      })
 
       return h('div', {
         ref: rootRef, className: 'dsh-wft-root', 'data-wf-root': '', 'data-wf-status': status,
@@ -3150,13 +5602,16 @@ window.__ModuleLoader__.load({
         'aria-busy': loading || refreshing || busy ? 'true' : undefined,
         onPointerDown: onPanelPointerDown,
       },
-      h('style', null, styles),
+      h('style', null, styles, searchHighlightSet.css),
       h(Header, {
         t, snapshot, refreshing: refreshing || loading || busy, onRefresh, updateAvailable,
-        view, onSelectView, overviewOpen, onToggleOverview, overviewContent,
+        view, onSelectView, overviewPreviewOpen, onToggleOverview, onExpandOverview,
+        overviewContent: overviewPreviewContent, overviewButtonRef,
+        searchOpen, onToggleSearch, searchBar, searchButtonRef,
       }),
       h(PathRow, { t, snapshot }),
-      ...content)
+      ...content,
+      overview)
     }
 
     return {
@@ -3167,9 +5622,27 @@ window.__ModuleLoader__.load({
         moveChecklistItem, normalizeChecklistDraft, toChecklistDraft, checklistSignature, pruneEditingChecklists,
         sourceTextStyle, applySourceTextStyle, formatHistoryTime, historyStatusLabel, historyOptionLabel,
         workflowSnapshotChanged, isInteractiveEventTarget,
+        sanitizeSearchQuery, hasActiveSearchQuery, findSearchMatches, clampSearchIndex, stepSearchIndex,
+        createSearchPreview, createSearchViewState, createSearchState, updateSearchViewState,
+        reconcileSearchResult, searchHighlightsSupported, searchPreviewRequired,
+        createSearchHighlightSet, clearSearchHighlights, applySearchHighlights, scanSearchDom,
+        scrollSearchMatchIntoView, scrollSourceMatchIntoView, searchPreviewForMatch,
+        SEARCH_DEBOUNCE_MS, SEARCH_HIGHLIGHT_LIMIT,
+        OVERVIEW_FONT_FAMILY, OVERVIEW_THEME_TOKENS, OVERVIEW_EXPORT_FORMATS,
+        OVERVIEW_ZOOM_MIN, OVERVIEW_ZOOM_MAX, OVERVIEW_ACTIVE_BLUE,
+        parseOverviewColor, overviewRelativeLuminance, overviewContrastRatio,
+        overviewReadableTextColor, overviewBadgeColors,
+        overviewCssTheme, resolveOverviewTheme, resolveOverviewLanguage, overviewFontString,
+        estimateOverviewTextWidth, measureOverviewText, wrapOverviewText, orthogonalOverviewPath,
+        formatOverviewReadDate, buildOverviewSummary, buildOverviewModel, xmlEscapeOverview,
+        overviewStatusPalette, renderOverviewSvg, sanitizeOverviewFilenamePart,
+        formatOverviewFilenameTime, buildOverviewFilename, overviewZoomPercent,
+        adjustOverviewZoom, fitOverviewZoom, initialOverviewZoom, triggerOverviewDownload,
+        rasterizeOverviewSvgToPng, exportOverviewFile,
         components: {
-          Header, SourcePanel, HistoryControl, OverviewMap, PromptPanel, Stepper, BlockStepper,
-          BranchSwitcher,
+          Header, SourcePanel, HistoryControl, OverviewMap, OverviewPreviewMap, OverviewOverlay, OverviewDiagram,
+          PromptPanel, Stepper, BlockStepper,
+          BranchSwitcher, SearchBar,
           ChecklistRows, ChecklistEditor, StageRow,
         },
         STARTER_TEMPLATE, PARALLEL_TEMPLATE, messages: { zh, en },

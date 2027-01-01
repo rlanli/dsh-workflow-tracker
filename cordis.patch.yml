@@ -4,6 +4,11 @@
       config:
         workflowFile: WORKFLOW.md
         historyLimit: 10
+        # Optional prompt templates; when omitted, project files
+        # .dsh/workflow-prompt.md and .dsh/workflow-short-prompt.md are auto-detected.
+        # An explicit empty string disables the corresponding project template.
+        # promptTemplateFile: docs/prompts/workflow-prompt.md
+        # shortPromptTemplateFile: docs/prompts/workflow-short-prompt.md
     - id: preset-workflow-copilot
       name: '@deepseek-ai/dsh-agent-preset'
       config:

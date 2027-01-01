@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -23,6 +23,30 @@ import {
 import { packCommand } from '../scripts/release-pack.mjs'
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const maintenanceDocs = [
+  'ACCEPTANCE.md',
+  'COMPATIBILITY.md',
+  'DEVELOPMENT.md',
+  'DISTRIBUTION.md',
+  'RELEASE-LESSONS.md',
+  'RELEASE-TUTORIAL.md',
+  'UPGRADE-0.4.md',
+]
+const publicScreenshots = [
+  'workflow-flow-view.png',
+  'workflow-overview-popover.png',
+  'workflow-prompt-view.png',
+]
+const privateScreenshots = [
+  'workflow-0.4-alpha.2.png',
+  'workflow-after-advance.png',
+  'workflow-initial.png',
+  'workflow-light-copied.png',
+  'workflow-light-theme.png',
+  'workflow-missing-template.png',
+  'workflow-plugin-row.png',
+  'workflow-readonly-fallback.png',
+]
 const readWorkflow = (name) => YAML.parse(readFileSync(path.join(repoRoot, '.github', 'workflows', name), 'utf8'))
 const readBundlePatch = () => YAML.parse(
   readFileSync(path.join(repoRoot, 'cordis.patch.yml'), 'utf8'),
@@ -82,6 +106,29 @@ test('npm manifest is public, testable, and publishes under the expected package
   assert.deepEqual(packageJson.publishConfig, { access: 'public' })
   assert.equal(packageJson.engines.dsh, '^0.4.0-rc.1')
   assert.match(packageJson.scripts.test, /test\/automation\.test\.mjs/)
+})
+
+test('public docs are allowlisted and maintenance material stays out of Git and npm packs', () => {
+  const packageJson = readPackageManifest(repoRoot)
+  assert.ok(packageJson.files.includes('docs/FORMAT.md'))
+  assert.ok(packageJson.files.includes('docs/screenshots/*.png'))
+  assert.ok(!packageJson.files.includes('docs'), 'package files must not include the whole docs directory')
+  assert.ok(!packageJson.files.some(entry => entry === 'other' || entry.startsWith('other/')))
+
+  const gitignore = readFileSync(path.join(repoRoot, '.gitignore'), 'utf8')
+  assert.match(gitignore, /^\/other\/$/m)
+
+  assert.ok(existsSync(path.join(repoRoot, 'docs', 'FORMAT.md')))
+  for (const name of publicScreenshots) {
+    assert.ok(existsSync(path.join(repoRoot, 'docs', 'screenshots', name)), `missing public screenshot: ${name}`)
+  }
+  for (const name of privateScreenshots) {
+    assert.ok(!existsSync(path.join(repoRoot, 'docs', 'screenshots', name)), `private screenshot leaked into public docs: ${name}`)
+  }
+  for (const name of maintenanceDocs) {
+    assert.ok(!packageJson.files.some(entry => entry.includes(name)), `maintenance doc is in npm files: ${name}`)
+    assert.ok(!existsSync(path.join(repoRoot, 'docs', name)), `maintenance doc leaked into public docs: ${name}`)
+  }
 })
 
 test('bundle patch provides the tracker and the merged workflow-copilot preset', () => {
@@ -160,9 +207,7 @@ test('plugin overview and localized descriptions stay focused on plugin function
     'npm publish',
     'pnpm run release',
     'npm test',
-    'DISTRIBUTION.md',
-    'ACCEPTANCE.md',
-    'UPGRADE-0.4.md',
+    ...maintenanceDocs,
     'link:E:/Work',
     '开发与测试',
     '推送',

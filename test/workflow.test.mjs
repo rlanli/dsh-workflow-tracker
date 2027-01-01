@@ -3,11 +3,13 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import {
   advanceWorkflowText,
+  extractPromptTemplateFields,
   generateShortStagePrompt,
   generateStagePrompt,
   inspectWorkflowSource,
   parseBodyMarkerFallback,
   parseWorkflow,
+  renderPromptTemplate,
   revisionOf,
   rollbackWorkflowText,
   setStageChecklist,
@@ -761,40 +763,193 @@ test('parses stage-local checklist sections, ignores fenced examples, and includ
   const full = generateStagePrompt(state)
   assert.match(full, /## 当前阶段执行清单/)
   assert.match(full, /- \[x\] 用户审核架构方案/)
-  assert.match(full, /不要修改 WORKFLOW\.md 的阶段状态/)
+  assert.equal((full.match(/不要修改 WORKFLOW\.md 的阶段状态/g) ?? []).length, 1)
+  assert.equal((full.match(/小步骤全部勾选也不会完成大阶段/g) ?? []).length, 1)
   const short = generateShortStagePrompt(state)
-  assert.match(short, /^# 下一步：整体方案/)
-  assert.match(short, /下一步小步骤：编写架构方案/)
+  assert.match(short, /^# 示例项目 · 整体方案/)
+  assert.match(short, /当前阶段：第 1\/3 阶段，整体方案（arch）/)
   assert.match(short, /小步骤进度：1 \/ 3/)
-  assert.doesNotMatch(short, /输出系统总体架构与分层边界/)
+  assert.match(short, /下一步：编写架构方案/)
+  assert.match(short, /## 必要规则/)
+  assert.match(short, /不修改任何阶段 `status`/)
+  assert.match(short, /读取 `WORKFLOW\.md` 中当前阶段对应小节/)
+  assert.doesNotMatch(short, /输出系统总体架构与分层边界。|只到模块与接口职责，不写实现代码。|docs\/architecture\.md|架构图、边界与依赖方向清楚。/)
+  assert.doesNotMatch(short, /^## (?:目标|边界|执行清单|产出与验收)$/m)
+  assert.doesNotMatch(short, /- \[[ x]\]/)
+  assert.doesNotMatch(short, /所有设计文档放在 docs\/ 下|前置条件检查/)
   assert.doesNotMatch(short, /dsh|DeepSeek Harness/i)
 })
 
-test('short prompt follows the earliest unchecked item, refreshes on edits, and never advances a stage', () => {
+test('short prompt is next-step focused, reflects checklist state and keeps the nextStep placeholder available', () => {
   const state = parseWorkflow(CHECKLIST_SOURCE)
-  assert.match(generateShortStagePrompt(state), /下一步小步骤：编写架构方案/)
+  const short = generateShortStagePrompt(state)
+  assert.match(short, /小步骤进度：1 \/ 3/)
+  assert.match(short, /下一步：编写架构方案/)
+  assert.doesNotMatch(short, /- \[[ x]\]|落实代码骨架/)
+  assert.doesNotMatch(short, /输出系统总体架构与分层边界。|架构图、边界与依赖方向清楚。/)
+  assert.equal(generateShortStagePrompt(state, { template: '下一步：{{nextStep}}' }), '下一步：编写架构方案')
 
   const firstDone = setStageChecklist(CHECKLIST_SOURCE, {
     stageId: 'arch',
     items: [{ text: '编写架构方案', checked: true }, { text: '用户审核架构方案', checked: true }, { text: '落实代码骨架', checked: false }],
   })
-  assert.match(generateShortStagePrompt(firstDone.state), /下一步小步骤：落实代码骨架/)
+  const shortAfter = generateShortStagePrompt(firstDone.state)
+  assert.match(shortAfter, /小步骤进度：2 \/ 3/)
+  assert.match(shortAfter, /下一步：落实代码骨架/)
+  assert.doesNotMatch(shortAfter, /编写架构方案|- \[[ x]\]/)
+  assert.equal(generateShortStagePrompt(firstDone.state, { template: '{{nextStep}}' }), '落实代码骨架')
   assert.equal(firstDone.state.stages[0].status, 'active')
 
-  const uncheckedEarlier = setStageChecklist(firstDone.source, {
-    stageId: 'arch',
-    items: [{ text: '编写架构方案', checked: true }, { text: '用户审核架构方案', checked: false }, { text: '落实代码骨架', checked: false }],
-  })
-  assert.match(generateShortStagePrompt(uncheckedEarlier.state), /下一步小步骤：用户审核架构方案/)
-
-  const allDone = setStageChecklist(uncheckedEarlier.source, {
+  const allDone = setStageChecklist(firstDone.source, {
     stageId: 'arch',
     items: [{ text: '编写架构方案', checked: true }, { text: '用户审核架构方案', checked: true }, { text: '落实代码骨架', checked: true }],
   })
-  assert.match(generateShortStagePrompt(allDone.state), /已全部勾选，等待用户/)
+  const allDoneShort = generateShortStagePrompt(allDone.state)
+  assert.match(allDoneShort, /小步骤进度：3 \/ 3/)
+  assert.match(allDoneShort, /下一步：当前执行清单已全部勾选，等待用户/)
+  assert.doesNotMatch(allDoneShort, /编写架构方案|落实代码骨架|- \[[ x]\]/)
+  assert.match(generateShortStagePrompt(allDone.state, { template: '{{nextStep}}' }), /已全部勾选，等待用户/)
   assert.equal(allDone.state.stages[0].status, 'active')
   assert.doesNotThrow(() => advanceWorkflowText(allDone.source, { expectedStageId: 'arch' }))
-  assert.match(generateShortStagePrompt(parseWorkflow(SOURCE)), /尚未列出小步骤/)
+  const emptyShort = generateShortStagePrompt(parseWorkflow(SOURCE))
+  assert.match(emptyShort, /小步骤进度：0 \/ 0/)
+  assert.match(emptyShort, /下一步：当前阶段尚未列出小步骤/)
+  assert.match(generateShortStagePrompt(parseWorkflow(SOURCE), { template: '{{nextStep}}' }), /尚未列出小步骤/)
+})
+
+test('renderPromptTemplate replaces simple placeholders without escaping or recursion', () => {
+  const values = {
+    project: '示例<&>', stageTitle: '阶段一', nested: '{{project}}', empty: null,
+  }
+  assert.equal(
+    renderPromptTemplate('{{ project }} / {{unknown}} / {{project}}', values),
+    '示例<&> / {{unknown}} / 示例<&>',
+  )
+  assert.equal(renderPromptTemplate('{{nested}}', values), '{{project}}')
+  assert.equal(renderPromptTemplate('{{empty}}', values), '')
+  assert.equal(
+    renderPromptTemplate('`{{project}}`\n\n```md\n{{stageTitle}}\n```', values),
+    '`示例<&>`\n\n```md\n阶段一\n```',
+  )
+  assert.equal(renderPromptTemplate(null, values), '')
+})
+
+test('extractPromptTemplateFields distinguishes omitted, empty and invalid frontmatter fields', () => {
+  const omitted = extractPromptTemplateFields(SOURCE)
+  assert.deepEqual(omitted.full, { present: false, value: undefined })
+  assert.deepEqual(omitted.short, { present: false, value: undefined })
+
+  const withFields = SOURCE.replace(
+    'project: 示例项目\n',
+    'project: 示例项目\npromptTemplateFile: docs/full.md\nshortPromptTemplateFile: ""\n',
+  )
+  const fields = extractPromptTemplateFields(withFields)
+  assert.deepEqual(fields.full, { present: true, value: 'docs/full.md' })
+  assert.deepEqual(fields.short, { present: true, value: '' })
+
+  const invalidType = extractPromptTemplateFields(SOURCE.replace(
+    'project: 示例项目\n',
+    'project: 示例项目\npromptTemplateFile: 42\n',
+  ))
+  assert.deepEqual(invalidType.full, { present: true, value: 42 })
+
+  const broken = extractPromptTemplateFields('---\nstages: [\n---\n')
+  assert.deepEqual(broken.full, { present: false, value: undefined })
+  assert.deepEqual(broken.short, { present: false, value: undefined })
+})
+
+test('custom full and short templates use all documented placeholders including parallel fields', () => {
+  const afterA = advanceWorkflowText(V2_SOURCE, { expectedStageId: 'A' })
+  const template = [
+    '{{project}}|{{workflow}}|{{version}}|{{workflowFile}}|{{stageTitle}}|{{stageId}}',
+    '{{stageLocation}}',
+    '{{goal}}',
+    '{{boundary}}',
+    '{{outputs}}',
+    '{{acceptance}}',
+    '{{notes}}',
+    '{{checklist}}',
+    '{{checklistProgress}}',
+    '{{nextStep}}',
+    '{{precondition}}',
+    '{{statusLine}}',
+    '{{parallelBoundary}}',
+    '{{branchTitle}}',
+    '{{parallelGroup}}',
+  ].join('\n')
+  for (const generate of [generateStagePrompt, generateShortStagePrompt]) {
+    const result = generate(afterA.state, { stageId: 'B1', workflowFile: 'docs/WORKFLOW.md', template })
+    assert.equal(result.includes('{{'), false)
+    assert.match(result, /^并行示例\|software-dev\|2\|docs\/WORKFLOW\.md\|烧录方案\|B1/)
+    assert.match(result, /并行组「并行业务」的分支「烧录分支」，本分支第 1\/3 个阶段，烧录方案（B1）/)
+    assert.match(result, /1\. 分支互不依赖/)
+    assert.match(result, /- 当前阶段尚未列出小步骤/)
+    assert.match(result, /0 \/ 0/)
+    assert.match(result, /前置阶段「共用基础」（A）已完成（status: done），并行组「并行业务」已开启/)
+    assert.match(result, /当前分支阶段在 WORKFLOW\.md 中的状态为 active/)
+    assert.ok(result.includes('不要修改 WORKFLOW.md 中任何阶段的 `status`'))
+    assert.match(result, /## 并行组协作边界/)
+    assert.match(result, /烧录分支/)
+    assert.match(result, /并行业务/)
+  }
+})
+
+test('inspectWorkflowSource applies full and short templates per active stage', () => {
+  const afterA = advanceWorkflowText(V2_SOURCE, { expectedStageId: 'A' })
+  const inspected = inspectWorkflowSource(afterA.source, {
+    fileLabel: 'docs/WORKFLOW.md',
+    fullTemplate: 'FULL {{stageId}} {{stageTitle}} {{unknown}}',
+    shortTemplate: 'SHORT {{stageId}} {{nextStep}} {{unknown}}',
+  })
+  assert.equal(inspected.status, 'ready')
+  assert.deepEqual(Object.keys(inspected.prompts).sort(), ['B1', 'B2', 'B3'])
+  assert.equal(inspected.prompts.B1, 'FULL B1 烧录方案 {{unknown}}')
+  assert.equal(inspected.prompt, inspected.prompts.B1)
+  assert.match(inspected.shortPrompts.B2, /^SHORT B2 /)
+  assert.match(inspected.shortPrompts.B2, /\{\{unknown\}\}$/)
+  assert.equal(inspected.shortPrompt, inspected.shortPrompts.B1)
+})
+
+test('built-in full prompt removes repeated rules and short prompt stays stage-focused', () => {
+  const state = parseWorkflow(CHECKLIST_SOURCE)
+  const prompt = generateStagePrompt(state)
+  assert.equal((prompt.match(/不要修改 WORKFLOW\.md 的阶段状态/g) ?? []).length, 1)
+  assert.doesNotMatch(prompt, /不要修改 WORKFLOW\.md 中任何阶段的 `status`/)
+  assert.equal((prompt.match(/小步骤全部勾选也不会完成大阶段/g) ?? []).length, 1)
+  assert.equal((prompt.match(/只推进当前阶段/g) ?? []).length, 1)
+  assert.equal((prompt.match(/不依赖任何特定对话历史/g) ?? []).length, 1)
+  for (const expected of [
+    '输出系统总体架构与分层边界。',
+    '只到模块与接口职责，不写实现代码。',
+    'docs/architecture.md',
+    '架构图、边界与依赖方向清楚。',
+    '所有设计文档放在 docs/ 下',
+    '## 当前阶段执行清单',
+    '## 前置条件检查',
+    '## 执行约定',
+  ]) {
+    assert.ok(prompt.includes(expected), `missing prompt content: ${expected}`)
+  }
+
+  const afterA = advanceWorkflowText(V2_SOURCE, { expectedStageId: 'A' })
+  const parallelPrompt = generateStagePrompt(afterA.state, { stageId: 'B1' })
+  assert.equal((parallelPrompt.match(/## 并行组协作边界/g) ?? []).length, 1)
+  assert.equal((parallelPrompt.match(/不要修改 WORKFLOW\.md 的阶段状态/g) ?? []).length, 1)
+  assert.doesNotMatch(parallelPrompt, /当前阶段属于并行组「并行业务」的分支「烧录分支」。并行组共有/)
+  assert.doesNotMatch(parallelPrompt, /不要提前执行同一分支的后续阶段/)
+
+  const short = generateShortStagePrompt(afterA.state, { stageId: 'B1' })
+  assert.match(short, /^# 并行示例 · 烧录方案/)
+  assert.match(short, /并行组「并行业务」的分支「烧录分支」/)
+  assert.match(short, /小步骤进度：0 \/ 0/)
+  assert.match(short, /下一步：当前阶段尚未列出小步骤/)
+  assert.match(short, /只处理上面的下一步或等待事项/)
+  assert.match(short, /不修改任何阶段 `status`/)
+  assert.doesNotMatch(short, /分支互不依赖/)
+  assert.doesNotMatch(short, /^## (?:目标|边界|执行清单|产出与验收)$/m)
+  assert.doesNotMatch(short, /## 并行组协作边界/)
+  assert.doesNotMatch(short, /## 前置条件检查/)
+  assert.doesNotMatch(short, /先阅读与当前阶段相关的现有代码/)
 })
 
 test('setStageChecklist toggles only the checkbox marker and leaves status and other bytes untouched', () => {
@@ -914,15 +1069,25 @@ test('version 2 checklists stay stage-local and short prompts identify the paral
     { text: '用户审核', checked: false },
   ])
   const short = generateShortStagePrompt(state, { stageId: 'B1', workflowFile: 'docs/WORKFLOW.md' })
-  assert.match(short, /并行组「并行业务」分支「烧录分支」/)
-  assert.match(short, /下一步小步骤：写烧录方案/)
-  assert.match(short, /工作流文件：docs\/WORKFLOW\.md/)
+  assert.match(short, /并行组「并行业务」的分支「烧录分支」/)
+  assert.match(short, /本分支第 1\/3 个阶段/)
+  assert.match(short, /小步骤进度：0 \/ 2/)
+  assert.match(short, /下一步：写烧录方案/)
+  assert.match(short, /读取 `docs\/WORKFLOW\.md` 中当前阶段对应小节/)
+  assert.doesNotMatch(short, /- \[[ x]\]|用户审核/)
+  assert.doesNotMatch(short, /^## (?:目标|边界|执行清单|产出与验收)$/m)
+  assert.doesNotMatch(short, /## 并行组协作边界/)
+  assert.doesNotMatch(short, /## 前置条件检查/)
   const changed = setStageChecklist(source, {
     stageId: 'B1',
     items: [{ text: '写烧录方案', checked: true }, { text: '用户审核', checked: false }],
   })
   assert.deepEqual(changed.state.stages.map(stage => stage.status), state.stages.map(stage => stage.status))
-  assert.match(generateShortStagePrompt(changed.state, { stageId: 'B1' }), /下一步小步骤：用户审核/)
+  const changedShort = generateShortStagePrompt(changed.state, { stageId: 'B1' })
+  assert.match(changedShort, /小步骤进度：1 \/ 2/)
+  assert.match(changedShort, /下一步：用户审核/)
+  assert.doesNotMatch(changedShort, /写烧录方案|- \[[ x]\]/)
+  assert.equal(generateShortStagePrompt(changed.state, { stageId: 'B1', template: '{{nextStep}}' }), '用户审核')
   assert.equal(changed.state.stages.find(stage => stage.id === 'B2').checklist.length, 0)
 })
 
@@ -959,7 +1124,12 @@ version: [broken
     { text: '下一条子步骤', checked: false },
   ])
   assert.match(snapshot.prompt, /- \[x\] 已完成子步骤/)
-  assert.match(snapshot.shortPrompt, /下一步小步骤：下一条子步骤/)
+  assert.match(snapshot.shortPrompt, /^# 恢复项目 · 恢复阶段/)
+  assert.match(snapshot.shortPrompt, /小步骤进度：1 \/ 2/)
+  assert.match(snapshot.shortPrompt, /下一步：下一条子步骤/)
+  assert.doesNotMatch(snapshot.shortPrompt, /已完成子步骤|- \[[ x]\]/)
+  assert.doesNotMatch(snapshot.shortPrompt, /恢复目标。|恢复边界。|恢复产出。|恢复验收。/)
+  assert.doesNotMatch(snapshot.shortPrompt, /下一步小步骤/)
   assert.throws(
     () => setStageChecklist(broken, { stageId: 'arch', items: [{ text: '不能写入', checked: false }] }),
     error => error.code === 'YAML_PARSE_ERROR',

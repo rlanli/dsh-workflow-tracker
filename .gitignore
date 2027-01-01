@@ -1,5 +1,6 @@
 /node_modules/
 /dist/
+# Local maintenance docs and private screenshots stay out of Git and npm packs.
 /other/
 /*.tgz
 /*.zip

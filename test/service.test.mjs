@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, test } from 'node:test'
-import { normalizeWorkflowFile, WorkflowTrackerService } from '../lib/service.js'
+import { normalizePromptTemplateFile, normalizeWorkflowFile, WorkflowTrackerService } from '../lib/service.js'
 import { MAX_WORKFLOW_BYTES, revisionOf } from '../lib/workflow.js'
 
 const cleanup = []
@@ -74,6 +74,14 @@ test('getState reads the session cwd and reports missing file without throwing',
   assert.equal(missing.projectDirectoryName, path.basename(path.dirname(target)))
   assert.equal(missing.state, null)
   assert.equal((await service.getState('session/missing')).error.code, 'SESSION_NOT_FOUND')
+})
+
+test('normalizePromptTemplateFile accepts project-relative Markdown paths only', () => {
+  assert.equal(normalizePromptTemplateFile(' docs\\prompt.md '), 'docs/prompt.md')
+  assert.equal(normalizePromptTemplateFile('./.dsh/workflow-prompt.markdown'), '.dsh/workflow-prompt.markdown')
+  for (const bad of ['', '   ', null, 42, '/abs/prompt.md', 'C:\\x\\prompt.md', 'C:prompt.md', '../prompt.md', 'docs/../../x.md', '.', 'prompt.txt']) {
+    assert.throws(() => normalizePromptTemplateFile(bad), error => error.code === 'INVALID_CONFIG_PATH', `expected rejection for ${JSON.stringify(bad)}`)
+  }
 })
 
 test('configured nested Markdown path is read from the project root', async () => {
@@ -424,7 +432,9 @@ test('setStageChecklist persists the checklist, refreshes both prompts, and leav
     { text: '第二项', checked: true },
   ])
   assert.match(before.prompt, /- \[x\] 第二项/)
-  assert.match(before.shortPrompt, /下一步小步骤：第一项/)
+  assert.match(before.shortPrompt, /小步骤进度：1 \/ 2/)
+  assert.match(before.shortPrompt, /下一步：第一项/)
+  assert.doesNotMatch(before.shortPrompt, /- \[[ x]\]|第二项/)
   assert.deepEqual(before.shortPrompts, { one: before.shortPrompt })
 
   const items = [
@@ -439,7 +449,9 @@ test('setStageChecklist persists the checklist, refreshes both prompts, and leav
   assert.equal(result.snapshot.state.stages[0].status, 'active')
   assert.equal(result.snapshot.state.activeStageId, 'one')
   assert.match(result.snapshot.prompt, /- \[x\] 第三项/)
-  assert.match(result.snapshot.shortPrompt, /下一步小步骤：第一项/)
+  assert.match(result.snapshot.shortPrompt, /小步骤进度：1 \/ 3/)
+  assert.match(result.snapshot.shortPrompt, /下一步：第一项/)
+  assert.doesNotMatch(result.snapshot.shortPrompt, /第二项|第三项|- \[[ x]\]/)
   assert.equal(result.snapshot.revision, revisionOf(await readFile(target, 'utf8')))
   assert.equal(
     await readFile(target, 'utf8'),
@@ -454,7 +466,10 @@ test('setStageChecklist persists the checklist, refreshes both prompts, and leav
   )
   assert.equal(allDone.ok, true)
   assert.equal(allDone.snapshot.state.stages[0].status, 'active')
-  assert.match(allDone.snapshot.shortPrompt, /已全部勾选，等待用户/)
+  assert.match(allDone.snapshot.shortPrompt, /小步骤进度：3 \/ 3/)
+  assert.match(allDone.snapshot.shortPrompt, /下一步：当前执行清单已全部勾选，等待用户/)
+  assert.doesNotMatch(allDone.snapshot.shortPrompt, /第一项|第二项|第三项|- \[[ x]\]/)
+  assert.doesNotMatch(allDone.snapshot.shortPrompt, /下一步小步骤/)
 
   const persisted = await readFile(target, 'utf8')
   const stale = await service.setStageChecklist(session.id, 'one', items, before.revision)
@@ -598,6 +613,254 @@ test('rollbackHistory restores a stored version, archives the replaced version a
   assert.equal(stale.ok, false)
   assert.equal(stale.code, 'STALE_REVISION')
   assert.equal(await readFile(target, 'utf8'), secondSource)
+})
+
+test('project templates from .dsh override built-in prompts and refresh on next read without changing revision', async () => {
+  const { ctx, session, root } = await fixture()
+  const service = new WorkflowTrackerService(ctx)
+  const before = await service.getState(session.id)
+  assert.equal(before.status, 'ready')
+  assert.deepEqual(before.promptTemplates, {
+    full: { kind: 'builtin', path: null, attemptedPath: '.dsh/workflow-prompt.md', fallbackReason: null },
+    short: { kind: 'builtin', path: null, attemptedPath: '.dsh/workflow-short-prompt.md', fallbackReason: null },
+  })
+  assert.match(before.prompt, /^# 软件开发任务：服务测试 — 第一阶段/)
+  assert.match(before.shortPrompt, /^# 服务测试 · 第一阶段/)
+  assert.doesNotMatch(before.shortPrompt, /下一步小步骤/)
+
+  await mkdir(path.join(root, '.dsh'), { recursive: true })
+  await writeFile(path.join(root, '.dsh', 'workflow-prompt.md'), 'FULL {{project}} / {{stageTitle}} / {{unknown}}', 'utf8')
+  await writeFile(path.join(root, '.dsh', 'workflow-short-prompt.md'), 'SHORT {{stageId}} {{nextStep}}', 'utf8')
+  const loaded = await service.getState(session.id)
+  assert.equal(loaded.status, 'ready')
+  assert.equal(loaded.revision, before.revision)
+  assert.deepEqual(loaded.promptTemplates, {
+    full: { kind: 'project', path: '.dsh/workflow-prompt.md', attemptedPath: '.dsh/workflow-prompt.md', fallbackReason: null },
+    short: { kind: 'project', path: '.dsh/workflow-short-prompt.md', attemptedPath: '.dsh/workflow-short-prompt.md', fallbackReason: null },
+  })
+  assert.equal(loaded.prompt, 'FULL 服务测试 / 第一阶段 / {{unknown}}')
+  assert.match(loaded.shortPrompt, /^SHORT one /)
+  assert.equal(loaded.revision, revisionOf(SOURCE))
+
+  await writeFile(path.join(root, '.dsh', 'workflow-prompt.md'), 'UPDATED {{stageTitle}}', 'utf8')
+  const refreshed = await service.getState(session.id)
+  assert.equal(refreshed.prompt, 'UPDATED 第一阶段')
+  assert.equal(refreshed.revision, before.revision)
+})
+
+test('configured template paths take priority, support empty-string disable and fall back without using project templates', async () => {
+  const { ctx, session, root } = await fixture()
+  await mkdir(path.join(root, '.dsh'), { recursive: true })
+  await writeFile(path.join(root, '.dsh', 'workflow-prompt.md'), 'PROJECT {{stageTitle}}', 'utf8')
+  await writeFile(path.join(root, '.dsh', 'workflow-short-prompt.md'), 'PROJECT SHORT', 'utf8')
+  await mkdir(path.join(root, 'docs'), { recursive: true })
+  await writeFile(path.join(root, 'docs', 'custom-prompt.md'), 'CONFIG {{project}}', 'utf8')
+
+  const configured = new WorkflowTrackerService(ctx, {
+    promptTemplateFile: 'docs\\custom-prompt.md',
+    shortPromptTemplateFile: 'docs/missing-short.md',
+  })
+  const snapshot = await configured.getState(session.id)
+  assert.equal(snapshot.prompt, 'CONFIG 服务测试')
+  assert.deepEqual(snapshot.promptTemplates.full, {
+    kind: 'config', path: 'docs/custom-prompt.md', attemptedPath: 'docs/custom-prompt.md', fallbackReason: null,
+  })
+  assert.deepEqual(snapshot.promptTemplates.short, {
+    kind: 'builtin', path: null, attemptedPath: 'docs/missing-short.md', fallbackReason: 'missing',
+  })
+  assert.match(snapshot.shortPrompt, /^# 服务测试 · 第一阶段/)
+
+  const disabled = new WorkflowTrackerService(ctx, { promptTemplateFile: '', shortPromptTemplateFile: '' })
+  const builtin = await disabled.getState(session.id)
+  assert.deepEqual(builtin.promptTemplates, {
+    full: { kind: 'builtin', path: null, attemptedPath: null, fallbackReason: null },
+    short: { kind: 'builtin', path: null, attemptedPath: null, fallbackReason: null },
+  })
+  assert.match(builtin.prompt, /^# 软件开发任务：服务测试 — 第一阶段/)
+  assert.match(builtin.shortPrompt, /^# 服务测试 · 第一阶段/)
+
+  const invalid = new WorkflowTrackerService(ctx, { promptTemplateFile: '../escape.md' })
+  const invalidSnapshot = await invalid.getState(session.id)
+  assert.equal(invalidSnapshot.status, 'ready')
+  assert.deepEqual(invalidSnapshot.promptTemplates.full, {
+    kind: 'builtin', path: null, attemptedPath: '../escape.md', fallbackReason: 'invalid_path',
+  })
+  assert.match(invalidSnapshot.prompt, /^# 软件开发任务：服务测试 — 第一阶段/)
+  const advanced = await invalid.advanceStage(session.id, 'one', invalidSnapshot.revision)
+  assert.equal(advanced.ok, true)
+  assert.equal(advanced.snapshot.state.activeStageId, 'two')
+  assert.equal(advanced.snapshot.promptTemplates.full.fallbackReason, 'invalid_path')
+})
+
+test('WORKFLOW.md frontmatter template paths override profile config and project convention', async () => {
+  const source = SOURCE.replace(
+    'project: 服务测试\n',
+    'project: 服务测试\npromptTemplateFile: docs/front-full.md\nshortPromptTemplateFile: docs/front-short.md\n',
+  )
+  const { ctx, session, root } = await fixture(source)
+  await mkdir(path.join(root, 'docs'), { recursive: true })
+  await mkdir(path.join(root, '.dsh'), { recursive: true })
+  await writeFile(path.join(root, 'docs', 'front-full.md'), 'FRONT FULL {{project}}', 'utf8')
+  await writeFile(path.join(root, 'docs', 'front-short.md'), 'FRONT SHORT {{stageId}} {{stageTitle}}', 'utf8')
+  await writeFile(path.join(root, 'docs', 'config-full.md'), 'CONFIG FULL', 'utf8')
+  await writeFile(path.join(root, 'docs', 'config-short.md'), 'CONFIG SHORT', 'utf8')
+  await writeFile(path.join(root, '.dsh', 'workflow-prompt.md'), 'PROJECT FULL', 'utf8')
+  await writeFile(path.join(root, '.dsh', 'workflow-short-prompt.md'), 'PROJECT SHORT', 'utf8')
+
+  const service = new WorkflowTrackerService(ctx, {
+    promptTemplateFile: 'docs/config-full.md',
+    shortPromptTemplateFile: 'docs/config-short.md',
+  })
+  const snapshot = await service.getState(session.id)
+  assert.equal(snapshot.status, 'ready')
+  assert.equal(snapshot.prompt, 'FRONT FULL 服务测试')
+  assert.equal(snapshot.shortPrompt, 'FRONT SHORT one 第一阶段')
+  assert.deepEqual(snapshot.promptTemplates.full, {
+    kind: 'workflow', path: 'docs/front-full.md', attemptedPath: 'docs/front-full.md', fallbackReason: null,
+  })
+  assert.deepEqual(snapshot.promptTemplates.short, {
+    kind: 'workflow', path: 'docs/front-short.md', attemptedPath: 'docs/front-short.md', fallbackReason: null,
+  })
+})
+
+test('WORKFLOW.md template path failures and empty strings stop lower-priority fallbacks', async () => {
+  const build = async (line) => {
+    const source = SOURCE.replace('project: 服务测试\n', `project: 服务测试\n${line}\n`)
+    const fx = await fixture(source)
+    await mkdir(path.join(fx.root, 'docs'), { recursive: true })
+    await mkdir(path.join(fx.root, '.dsh'), { recursive: true })
+    await writeFile(path.join(fx.root, 'docs', 'config.md'), 'CONFIG SHOULD NOT WIN', 'utf8')
+    await writeFile(path.join(fx.root, '.dsh', 'workflow-prompt.md'), 'PROJECT SHOULD NOT WIN', 'utf8')
+    const service = new WorkflowTrackerService(fx.ctx, { promptTemplateFile: 'docs/config.md' })
+    return { ...fx, service, snapshot: await service.getState(fx.session.id) }
+  }
+
+  const missing = await build('promptTemplateFile: docs/missing.md')
+  assert.equal(missing.snapshot.status, 'ready')
+  assert.deepEqual(missing.snapshot.promptTemplates.full, {
+    kind: 'builtin', path: null, attemptedPath: 'docs/missing.md', fallbackReason: 'missing',
+  })
+  assert.match(missing.snapshot.prompt, /^# 软件开发任务：服务测试/)
+  assert.doesNotMatch(missing.snapshot.prompt, /CONFIG SHOULD NOT WIN|PROJECT SHOULD NOT WIN/)
+
+  const disabled = await build('promptTemplateFile: ""')
+  assert.deepEqual(disabled.snapshot.promptTemplates.full, {
+    kind: 'builtin', path: null, attemptedPath: null, fallbackReason: null,
+  })
+  assert.match(disabled.snapshot.prompt, /^# 软件开发任务：服务测试/)
+  assert.doesNotMatch(disabled.snapshot.prompt, /CONFIG SHOULD NOT WIN|PROJECT SHOULD NOT WIN/)
+
+  const invalid = await build('promptTemplateFile: "../escape.md"')
+  assert.deepEqual(invalid.snapshot.promptTemplates.full, {
+    kind: 'builtin', path: null, attemptedPath: '../escape.md', fallbackReason: 'invalid_path',
+  })
+  assert.match(invalid.snapshot.prompt, /^# 软件开发任务：服务测试/)
+
+  const wrongType = await build('promptTemplateFile: 42')
+  assert.deepEqual(wrongType.snapshot.promptTemplates.full, {
+    kind: 'builtin', path: null, attemptedPath: null, fallbackReason: 'invalid_path',
+  })
+  assert.match(wrongType.snapshot.prompt, /^# 软件开发任务：服务测试/)
+
+  const advanced = await missing.service.advanceStage(missing.session.id, 'one', missing.snapshot.revision)
+  assert.equal(advanced.ok, true)
+  assert.equal(advanced.snapshot.state.activeStageId, 'two')
+  assert.equal(advanced.snapshot.promptTemplates.full.fallbackReason, 'missing')
+})
+
+test('invalid project templates fall back to built-ins with readable diagnostics without blocking workflow operations', async () => {
+  const oversized = await fixture()
+  await mkdir(path.join(oversized.root, '.dsh'), { recursive: true })
+  await writeFile(path.join(oversized.root, '.dsh', 'workflow-prompt.md'), 'x'.repeat(64 * 1024 + 1), 'utf8')
+  const oversizedSnapshot = await new WorkflowTrackerService(oversized.ctx).getState(oversized.session.id)
+  assert.equal(oversizedSnapshot.status, 'ready')
+  assert.deepEqual(oversizedSnapshot.promptTemplates.full, {
+    kind: 'builtin', path: null, attemptedPath: '.dsh/workflow-prompt.md', fallbackReason: 'too_large',
+  })
+  assert.match(oversizedSnapshot.prompt, /^# 软件开发任务：服务测试 — 第一阶段/)
+
+  const empty = await fixture()
+  await mkdir(path.join(empty.root, '.dsh'), { recursive: true })
+  await writeFile(path.join(empty.root, '.dsh', 'workflow-prompt.md'), ' \n\t ', 'utf8')
+  const emptySnapshot = await new WorkflowTrackerService(empty.ctx).getState(empty.session.id)
+  assert.equal(emptySnapshot.status, 'ready')
+  assert.equal(emptySnapshot.promptTemplates.full.fallbackReason, 'empty')
+  assert.equal(emptySnapshot.promptTemplates.full.kind, 'builtin')
+
+  const notFile = await fixture()
+  await mkdir(path.join(notFile.root, '.dsh', 'workflow-short-prompt.md'), { recursive: true })
+  const notFileSnapshot = await new WorkflowTrackerService(notFile.ctx).getState(notFile.session.id)
+  assert.equal(notFileSnapshot.status, 'ready')
+  assert.deepEqual(notFileSnapshot.promptTemplates.short, {
+    kind: 'builtin', path: null, attemptedPath: '.dsh/workflow-short-prompt.md', fallbackReason: 'not_file',
+  })
+  assert.match(notFileSnapshot.shortPrompt, /^# 服务测试 · 第一阶段/)
+
+  const unreadable = await fixture()
+  await mkdir(path.join(unreadable.root, '.dsh'), { recursive: true })
+  await writeFile(path.join(unreadable.root, '.dsh', 'workflow-prompt.md'), 'SHOULD NOT BE USED', 'utf8')
+  const unreadableService = new WorkflowTrackerService(unreadable.ctx)
+  unreadableService.readPromptTemplateContent = async () => {
+    throw Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' })
+  }
+  const unreadableSnapshot = await unreadableService.getState(unreadable.session.id)
+  assert.equal(unreadableSnapshot.status, 'ready')
+  assert.deepEqual(unreadableSnapshot.promptTemplates.full, {
+    kind: 'builtin', path: null, attemptedPath: '.dsh/workflow-prompt.md', fallbackReason: 'read_failed',
+  })
+  assert.match(unreadableSnapshot.prompt, /^# 软件开发任务：服务测试 — 第一阶段/)
+})
+
+test('all snapshot paths expose consistent promptTemplates metadata', async () => {
+  const missing = await fixture(null)
+  const missingSnapshot = await new WorkflowTrackerService(missing.ctx).getState(missing.session.id)
+  assert.equal(missingSnapshot.status, 'missing')
+  assert.deepEqual(Object.keys(missingSnapshot.promptTemplates).sort(), ['full', 'short'])
+  assert.equal(missingSnapshot.promptTemplates.full.kind, 'builtin')
+  assert.equal(missingSnapshot.promptTemplates.short.kind, 'builtin')
+
+  const broken = await fixture('---\nworkflow: broken\nversion: 1\nproject: 坏\nnotes: []\nstages: [\n---\n')
+  const brokenSnapshot = await new WorkflowTrackerService(broken.ctx).getState(broken.session.id)
+  assert.equal(brokenSnapshot.status, 'error')
+  assert.deepEqual(Object.keys(brokenSnapshot.promptTemplates).sort(), ['full', 'short'])
+  assert.equal(brokenSnapshot.promptTemplates.full.kind, 'builtin')
+
+  const fallbackSource = `---
+workflow: recovered
+version: 1
+project: 恢复项目
+notes: []
+stages: [broken
+---
+
+<!-- workflow-stage {"id":"a","title":"恢复阶段","status":"active","project":"恢复项目","notes":[]} -->
+## a
+### 目标
+恢复目标
+### 边界
+恢复边界
+### 产出
+恢复产出
+### 验收标准
+恢复验收
+`
+  const fallbackFixture = await fixture(fallbackSource)
+  await mkdir(path.join(fallbackFixture.root, '.dsh'), { recursive: true })
+  await writeFile(path.join(fallbackFixture.root, '.dsh', 'workflow-prompt.md'), 'FALLBACK {{stageTitle}}', 'utf8')
+  const fallbackSnapshot = await new WorkflowTrackerService(fallbackFixture.ctx).getState(fallbackFixture.session.id)
+  assert.equal(fallbackSnapshot.status, 'fallback')
+  assert.equal(fallbackSnapshot.prompt, 'FALLBACK 恢复阶段')
+  assert.deepEqual(fallbackSnapshot.promptTemplates.full, {
+    kind: 'project', path: '.dsh/workflow-prompt.md', attemptedPath: '.dsh/workflow-prompt.md', fallbackReason: null,
+  })
+  assert.equal(fallbackSnapshot.promptTemplates.short.kind, 'builtin')
+
+  const catchSnapshot = await new WorkflowTrackerService(missing.ctx).getState('session/missing')
+  assert.equal(catchSnapshot.status, 'error')
+  assert.deepEqual(catchSnapshot.promptTemplates, {
+    full: { kind: 'builtin', path: null, attemptedPath: null, fallbackReason: null },
+    short: { kind: 'builtin', path: null, attemptedPath: null, fallbackReason: null },
+  })
 })
 
 test('the Typert Remote descriptor exposes state, source, history and stage mutation methods', () => {
